@@ -11,7 +11,7 @@ private const val SECONDS_PER_MINUTE = 60
 private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
 internal data class SunlightScreenState(
-    val releaseTime: LocalTime?,
+    val nextSunlightTime: LocalTime?,
     val phase: FocusPhase,
     val statusMessage: String,
     val displayNow: Instant,
@@ -21,7 +21,13 @@ internal data class SunlightScreenState(
     val debugMode: Boolean = false,
     val cameraPermissionNeeded: Boolean = false,
     val debugSpeed: Int = 1,
-)
+    val streak: StreakState = StreakState(),
+    val sunlightTimes: List<LocalTime> = listOfNotNull(nextSunlightTime),
+) {
+  /** A real routine that is checking for light needs camera access and frames. */
+  val needsCamera: Boolean
+    get() = phase == FocusPhase.SEEKING_SUNLIGHT && !debugMode
+}
 
 internal enum class FocusPhase(val title: String, val guidance: String) {
   SETUP(
@@ -29,8 +35,8 @@ internal enum class FocusPhase(val title: String, val guidance: String) {
       "A little sunlight before you start scrolling.",
   ),
   WAITING(
-      "Waiting for wake-up time.",
-      "Keep Sunlight open for this preview. No alarm will ring and your apps remain available.",
+      "Waiting for the next Sunlight Time.",
+      "Keep Sunlight open for this preview. No alarm will ring. Locked apps stay locked until your timer finishes.",
   ),
   SEEKING_SUNLIGHT(
       "Find the morning light.",
@@ -50,6 +56,11 @@ internal fun FocusPhase.isActive(): Boolean =
     this == FocusPhase.WAITING ||
         this == FocusPhase.SEEKING_SUNLIGHT ||
         this == FocusPhase.FINAL_COUNTDOWN
+
+internal fun FocusPhase.shouldRunBlueLightFilter(
+    overlayAuthorized: Boolean,
+    appInBackground: Boolean,
+): Boolean = isActive() && overlayAuthorized && appInBackground
 
 internal fun currentClock(now: Instant): String =
     now.atZone(ZoneId.systemDefault()).toLocalTime().format(timeFormatter)
