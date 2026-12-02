@@ -15,10 +15,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Detects which app comes to the foreground and covers locked apps with [AppBlockedActivity].
+ * Detects which app comes to the foreground and blocks locked apps: it performs the Home global
+ * action to dismiss the app, then shows [AppBlockedActivity] (see [AppLockEnforcement]).
  *
  * It subscribes only to window-state changes and reads only the event's package name; it cannot
  * retrieve window content. Nothing is stored except the lock settings the user chose.
@@ -77,8 +79,6 @@ class AppLockAccessibilityService : AccessibilityService() {
   private fun blockIfLocked(packageName: String) {
     val current = settings
     val elapsed = SystemClock.elapsedRealtime()
-    val justBlocked =
-        packageName == lastBlockedPackage && elapsed - lastBlockedAt < BLOCK_DEBOUNCE_MILLIS
     // Before settings load (just after boot) nothing is blocked; the first emission rechecks.
     val locked =
         current != null &&
@@ -90,15 +90,27 @@ class AppLockAccessibilityService : AccessibilityService() {
                 ZoneId.systemDefault(),
                 protectedPackages,
             )
-    if (locked && !justBlocked) {
+    val action =
+        AppLockEnforcement.action(
+            locked = locked,
+            repeatOfLastBlock = packageName == lastBlockedPackage,
+            millisSinceLastBlock = elapsed - lastBlockedAt,
+        )
+    if (action == BlockAction.NONE) return
+    // Dismiss the locked app itself (not just cover it), the way Home would.
+    performGlobalAction(GLOBAL_ACTION_HOME)
+    if (action == BlockAction.HOME_AND_BLOCK_SCREEN) {
       lastBlockedPackage = packageName
       lastBlockedAt = elapsed
-      startActivity(AppBlockedActivity.intent(this, packageName))
+      // Home is asynchronous; launching at once lets the launcher land on top of the block screen.
+      scope.launch {
+        delay(AppLockEnforcement.BLOCK_SCREEN_DELAY_MILLIS)
+        startActivity(AppBlockedActivity.intent(this@AppLockAccessibilityService, packageName))
+      }
     }
   }
 
   internal companion object {
-    private const val BLOCK_DEBOUNCE_MILLIS = 750L
     private var running: WeakReference<AppLockAccessibilityService>? = null
 
     /** Called on the main thread by receivers in this process. */
