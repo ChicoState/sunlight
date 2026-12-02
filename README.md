@@ -1,10 +1,10 @@
 # Sunlight
 
-Sunlight is an Android morning-routine prototype. The intended experience is a wake-up alarm followed by a user-selected duration of regularly checked sunlight, with only user-allowed apps available until completion and a hold-to-unlock emergency exit. The current preview checks camera brightness once and then runs a timer. Selected apps can be locked nightly until that timer finishes (see below). Alarm ringing and repeated sunlight checks are not implemented yet.
+Sunlight is an Android morning-routine prototype. The intended experience is a wake-up alarm followed by a user-selected duration of regularly checked sunlight, with selected apps locked until completion and a hold-to-unlock emergency exit. The current preview checks camera brightness once and then runs a timer; alarm ringing and repeated sunlight checks are not implemented yet.
 
 ## Repository map
 
-- `app/` — Android module, Compose UI, foreground camera preview flow, nightly app lock (accessibility service, block screen, alarm/boot receivers), and tests.
+- `app/` — Android module, Compose UI, foreground camera preview flow, nightly app lock (accessibility service, block screen, alarm/boot receivers), and tests. `SunlightViewModel` owns the routine and its state; `SunlightActivity` hosts the UI, native pickers, and camera ([ADR-003](docs/decisions/ADR-003-routine-state-ownership.md)).
 - `gradle/`, `build.gradle.kts`, and `settings.gradle.kts` — Gradle wrapper and build configuration.
 - `scripts/` — Infrastructure-only smoke test.
 - `Dockerfile` — Reproducible command-line Android build environment.
@@ -33,13 +33,28 @@ No `.env` file or backend configuration is required. Do not commit signing keys;
 
 The app is self-contained: it has no accounts, backend, location collection, or network use. The app-lock accessibility service reads only the package name of the app coming to the foreground, never screen content. Camera frames are analyzed in memory only; it never records, stores, or transmits photos or video. A routine preview consumes battery because the screen stays on. Android system navigation remains available and the app provides a hold-to-exit escape action; it is not a device lock.
 
-On Home, edit your wake-up time and sunlight duration in the same morning panel, then select **Try morning routine**. Duration defaults to 15 minutes and can be set from 1–120 minutes; it is saved locally and cannot change mid-routine. The app waits until the configured wake-up time (tomorrow if it has passed) before requesting camera permission or opening the camera. Sustained bright light starts the selected timer, then the camera stops. Bright artificial light can also satisfy this heuristic. No alarm will ring.
+On Home, the morning panel shows only the next upcoming **Sunlight Time** and the
+saved sunlight duration. **Add Sunlight Time** opens Alarms, where the full daily
+schedule can be added to or edited. Times repeat each local day and are saved on
+the device; each Alarms row also has a red trash action for removing that time.
+An existing single wake-up time is migrated into this schedule.
+Duration defaults to 15 minutes and can be set from 1–120 minutes. Select **Try
+morning routine** to start the foreground preview. An in-progress routine continues after rotation or if Android recreates the app process; clearing app data or force-stopping the app ends it. The app waits until the next
+saved time before requesting camera permission or opening the camera. Sustained
+bright light starts the timer and stops the camera. Each later saved time clears
+any timer or partial light reading and requires sunlight again. Bright artificial
+light can also satisfy this heuristic. No alarm will ring.
 
-Debug builds also show **Debug: simulate sunlight**. It starts an immediate, clearly marked test without changing the saved wake-up time or requesting camera permission. Simulated brightness readings pass through the same sustained-light detector and timer transition as real camera frames. Use a one-minute duration to try the whole countdown, completion, and hold-to-exit flow. The test button and its handler are disabled in non-debuggable builds.
+Debug builds also show **Debug: simulate sunlight**. It starts an immediate,
+clearly marked test without changing the saved schedule or requesting camera
+permission. Simulated brightness readings pass through the same sustained-light
+detector and timer transition as real camera frames. Use a one-minute duration to
+try the whole countdown, completion, and hold-to-exit flow. The test button and
+its handler are disabled in non-debuggable builds.
 
 During an active debug test, the **Time speed** slider adjusts simulated time from 1×–100×. Changes apply while dragging, preserving elapsed progress and affecting both light detection and the countdown. Each new test starts at 1×; normal routines always use real time. At 100×, a 15-minute countdown takes about nine real seconds.
 
-The bottom navigation is Home, Blocked apps, Alarms, and Settings, with Settings at the far right. Alarms and Settings are intentionally blank apart from their titles.
+The bottom navigation is Home, Blocked apps, Alarms, and Settings, with Settings at the far right. Blocked apps configures the nightly accessibility-service lock; Alarms manages the daily Sunlight Times, and Settings remains a title-only placeholder.
 
 On **Blocked apps**, turn on the **Sunlight app lock** accessibility service using the setup row (on Android 13+ a sideloaded APK may first need App info › ⋮ › **Allow restricted settings**). Then choose apps (or use **Select all**), a lock time (default 10:00 PM), and switch on **Lock apps nightly**. From the lock time, opening a selected app sends it to the home screen and shows a Sunlight block screen until a real morning routine's timer finishes. Ending the routine early, the debug simulation, or the app being killed mid-countdown does not unlock apps. Settings are frozen while locked; a long-press emergency unlock with a 10-second countdown unlocks until the next lock time and is recorded as an emergency. Sunlight, the phone app, Settings, and the home screen are never locked. Edits take effect from the next lock time. The lock is stored locally and rescheduled after reboot or time changes. It is not a device lock: disabling the service or uninstalling bypasses it. See [ADR-003](docs/decisions/ADR-003-nightly-app-lock.md). Navigation stays visible and the hold-to-exit control remains accessible on every page during an active preview. The preview retains a black background, red text, and dimmed display. See [UI design notes](docs/ui-design.md) for the intended flow, current limitations, and UI test command.
 

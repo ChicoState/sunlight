@@ -34,18 +34,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalTime
 
-@Suppress("FunctionNaming", "LongParameterList")
+@Suppress("FunctionNaming", "LongMethod", "LongParameterList")
 @Composable
 internal fun SunlightScreen(
     state: SunlightScreenState,
-    onChooseReleaseTime: () -> Unit,
+    onAddSunlightTime: () -> Unit,
     onBeginFocus: () -> Unit,
     onEndSession: () -> Unit,
     onChooseDuration: () -> Unit = {},
     onDebugSunlight: () -> Unit = {},
     onEnableCamera: () -> Unit = {},
     onDebugSpeedChange: (Int) -> Unit = {},
+    onEditSunlightTime: (LocalTime) -> Unit = {},
+    onRemoveSunlightTime: (LocalTime) -> Unit = {},
     blockedAppsPage: (@Composable (night: Boolean) -> Unit)? = null,
 ) {
   var page by rememberSaveable { mutableStateOf("Home") }
@@ -82,7 +85,16 @@ internal fun SunlightScreen(
                 if (active) SunlightPalette.nightSecondary else SunlightPalette.secondaryText,
             )
           }
-          MorningRoutinePanel(state, onChooseReleaseTime, onChooseDuration, onDebugSpeedChange)
+          MorningRoutinePanel(
+              state,
+              onManageTimes = { page = "Alarms" },
+              onAddTime = {
+                page = "Alarms"
+                onAddSunlightTime()
+              },
+              onChooseDuration = onChooseDuration,
+              onDebugSpeedChange = onDebugSpeedChange,
+          )
           if (!active) {
             HomeActions(state, onBeginFocus, onDebugSunlight)
           }
@@ -90,6 +102,13 @@ internal fun SunlightScreen(
             RoutineAction("Allow camera", onEnableCamera, filled = false, accent = accent)
           }
         }
+      } else if (page == "Alarms") {
+        SunlightTimesPage(
+            state,
+            onAddSunlightTime,
+            onEditSunlightTime,
+            onRemoveSunlightTime,
+        )
       } else if (page == "Blocked apps" && blockedAppsPage != null) {
         blockedAppsPage(active)
       } else {
@@ -124,14 +143,13 @@ private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit, onDebug
       onBegin,
   )
   RoutineLabel(
-      "Preview: no alarm rings. One light check starts your timer; apps locked on the " +
-          "Blocked apps page unlock when it finishes.",
+      "Preview: no alarm rings. One light check starts your timer; selected apps unlock when it finishes.",
       SunlightPalette.secondaryText,
   )
   if (state.debugAvailable) {
     RoutineAction("Debug: simulate sunlight", onDebug, filled = false)
     RoutineLabel(
-        "Starts a test now using simulated camera brightness. Your saved wake-up time stays the same.",
+        "Starts a test now using simulated camera brightness. Your saved schedule stays the same.",
         SunlightPalette.secondaryText,
     )
   }

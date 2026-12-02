@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Reschedules the nightly lock alarm after a reboot; alarms do not survive reboots. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -33,6 +36,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".BlueLightFilterService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep a user-approved blue-light-reducing overlay active during a focus session, including when the app is backgrounded." />
+        </service>
 
         <activity
             android:name=".AppBlockedActivity"
@@ -41,7 +52,6 @@
             android:launchMode="singleTask"
             android:taskAffinity="edu.sunlight.screentime.block" />
 
-        <!-- Only the system can bind: BIND_ACCESSIBILITY_SERVICE is a signature permission. -->
         <service
             android:name=".AppLockAccessibilityService"
             android:exported="true"
@@ -55,13 +65,8 @@
                 android:resource="@xml/app_lock_accessibility_service" />
         </service>
 
-        <receiver
-            android:name=".AppLockAlarmReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".AppLockRescheduleReceiver"
-            android:exported="false">
+        <receiver android:name=".AppLockAlarmReceiver" android:exported="false" />
+        <receiver android:name=".AppLockRescheduleReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
