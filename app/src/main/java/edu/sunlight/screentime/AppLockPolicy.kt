@@ -155,6 +155,9 @@ internal enum class BlockAction {
 internal object AppLockEnforcement {
   const val BLOCK_SCREEN_DEBOUNCE_MILLIS = 750L
 
+  /** Wait for the Home action to finish before showing the block screen above the launcher. */
+  const val BLOCK_SCREEN_DELAY_MILLIS = 400L
+
   fun action(locked: Boolean, repeatOfLastBlock: Boolean, millisSinceLastBlock: Long): BlockAction =
       when {
         !locked -> BlockAction.NONE

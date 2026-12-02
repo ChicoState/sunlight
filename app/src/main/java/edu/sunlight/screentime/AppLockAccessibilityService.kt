@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -101,7 +102,11 @@ class AppLockAccessibilityService : AccessibilityService() {
     if (action == BlockAction.HOME_AND_BLOCK_SCREEN) {
       lastBlockedPackage = packageName
       lastBlockedAt = elapsed
-      startActivity(AppBlockedActivity.intent(this, packageName))
+      // Home is asynchronous; launching at once lets the launcher land on top of the block screen.
+      scope.launch {
+        delay(AppLockEnforcement.BLOCK_SCREEN_DELAY_MILLIS)
+        startActivity(AppBlockedActivity.intent(this@AppLockAccessibilityService, packageName))
+      }
     }
   }
 
