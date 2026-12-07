@@ -170,11 +170,13 @@ internal class SunlightViewModel(
     if (debugAvailable && current.setDebugSpeed(speed)) update { current.advance() }
   }
 
-  /** Frames arrive many times a second, so state is published only when one changes the phase. */
-  fun onLightReading(luma: Int) {
-    val current = session ?: return
-    current.acceptCameraLight(luma)
-    if (current.routine.phase != announcedPhase) update {}
+  /** Readings publish state only when the light status or routine phase changes. */
+  fun onLightReading(reading: LightCheck) {
+    val current = session?.takeIf { it.needsCamera } ?: return
+    current.acceptCameraLight(reading == LightCheck.BRIGHT)
+    if (current.routine.phase != announcedPhase || status != reading.status) {
+      update { status = reading.status }
+    }
   }
 
   /** Returns true when the Activity should show the system camera-permission prompt. */
@@ -191,7 +193,7 @@ internal class SunlightViewModel(
           CameraEvent.STOPPED -> current.routine.resetLightCheck()
           CameraEvent.STARTED -> {
             current.cameraPermissionNeeded = false
-            status = "Find bright sunlight and keep the front camera uncovered."
+            status = "Waiting for the front camera…"
           }
           CameraEvent.PERMISSION_MISSING -> {
             current.cameraPermissionNeeded = true

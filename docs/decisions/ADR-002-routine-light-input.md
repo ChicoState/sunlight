@@ -17,11 +17,19 @@ the same input as the camera, and no camera access before the selected wake-up t
 - Keep wake-up time and duration in one panel. Remove the numbered stage strips
   and numbered product walkthrough; use a short status and a timer when running.
 - Move sustained-light detection from CameraX into a pure Kotlin MorningRoutine.
-  Both real and simulated mean-luminance values enter `acceptLight`. Preserve the
-  existing brightness threshold and three-second initial check.
+  A frame qualifies with high overall luminance, near-saturated pixels covering
+  at least 10% of the image, or a compact near-saturated spot. The spot check
+  looks for a bright 2×2 core with dimmer surroundings on both axes so the
+  camera can pick up the small solar disk while screening out streaks through
+  blinds. Camera auto-exposure can brighten indoor scenes, so qualifying frames
+  also require 5,000 lux when an ambient light sensor is available. The app
+  waits for that sensor's first reading. Devices without an
+  available sensor use overall frame luminance. These light thresholds estimate
+  outdoor conditions. Real and simulated brightness decisions enter `acceptLight`
+  and use the same three-second initial check.
 - The normal routine waits for its selected date/time before entering the light
   check. Camera permission and binding require this phase and a resumed activity.
-  Stop camera work when the activity stops; invalidate asynchronous starts and
+  Stop camera work when the activity pauses; invalidate asynchronous starts and
   reset partial light detection. A denied permission has an explicit retry action.
 - In debuggable builds only, show an immediate simulation test that supplies bright
   readings using a simulated clock. It does not request camera access or alter

@@ -58,9 +58,9 @@ class SunlightViewModelTest {
     startRoutine(debug = false)
     wallNow = wakeAt
     tick()
-    onLightReading(255)
+    onLightReading(LightCheck.BRIGHT)
     wallNow = wakeAt.plusSeconds(3)
-    onLightReading(255)
+    onLightReading(LightCheck.BRIGHT)
   }
 
   @Test
@@ -149,9 +149,9 @@ class SunlightViewModelTest {
     assertEquals(30, model.state.value.sunlightMinutes)
     wallNow = wakeAt
     model.tick()
-    model.onLightReading(255)
+    model.onLightReading(LightCheck.BRIGHT)
     wallNow = wakeAt.plusSeconds(3)
-    model.onLightReading(255)
+    model.onLightReading(LightCheck.BRIGHT)
     assertEquals(wakeAt.plusSeconds(3 + 5 * 60), model.state.value.countdownEndsAt)
   }
 
@@ -237,7 +237,7 @@ class SunlightViewModelTest {
     model.startRoutine(debug = true)
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, model.state.value.phase)
     assertFalse(model.state.value.needsCamera)
-    model.onLightReading(0)
+    model.onLightReading(LightCheck.CAMERA_DIM)
     elapsedNanos = 3_000_000_000
     model.tick()
     assertEquals(FocusPhase.FINAL_COUNTDOWN, model.state.value.phase)
@@ -314,7 +314,7 @@ class SunlightViewModelTest {
     model.onCameraEvent(CameraEvent.STARTED)
     assertFalse(model.state.value.cameraPermissionNeeded)
     assertEquals(
-        "Find bright sunlight and keep the front camera uncovered.",
+        "Waiting for the front camera…",
         model.state.value.statusMessage,
     )
   }
@@ -358,22 +358,52 @@ class SunlightViewModelTest {
   }
 
   @Test
-  fun `camera frames publish state only when the phase changes`() {
+  fun `camera shows whether the light is bright enough and skips repeated status updates`() {
     val model = viewModel()
     model.startRoutine(debug = false)
     wallNow = wakeAt
     model.tick()
+    model.onLightReading(LightCheck.BRIGHT)
     val published = model.state.value
-    model.onLightReading(255)
+    assertEquals("Bright enough. Hold steady for 3 seconds.", published.statusMessage)
     wallNow = wakeAt.plusSeconds(1)
-    model.onLightReading(0)
-    wallNow = wakeAt.plusSeconds(2)
-    model.onLightReading(255)
+    model.onLightReading(LightCheck.BRIGHT)
     assertSame(published, model.state.value)
+    model.onLightReading(LightCheck.CAMERA_DIM)
+    assertEquals(
+        "Too dim. Try aiming the front camera toward a brighter area.",
+        model.state.value.statusMessage,
+    )
+    wallNow = wakeAt.plusSeconds(2)
+    model.onLightReading(LightCheck.BRIGHT)
+    assertEquals(FocusPhase.SEEKING_SUNLIGHT, model.state.value.phase)
     wallNow = wakeAt.plusSeconds(5)
-    model.onLightReading(255)
+    model.onLightReading(LightCheck.BRIGHT)
     assertEquals(FocusPhase.FINAL_COUNTDOWN, model.state.value.phase)
     assertNotNull(model.state.value.countdownEndsAt)
+  }
+
+  @Test
+  fun `low ambient light interrupts the hold even when the camera still sees a bright scene`() {
+    val model = viewModel()
+    model.startRoutine(debug = false)
+    wallNow = wakeAt
+    model.tick()
+    model.onLightReading(checkLight(CameraLight.BRIGHT, ambientLightAt(5_000f)))
+
+    wallNow = wakeAt.plusSeconds(2)
+    model.onLightReading(checkLight(CameraLight.BRIGHT, ambientLightAt(2_000f)))
+    assertEquals(
+        "The light around you is too dim. Try stepping outside.",
+        model.state.value.statusMessage,
+    )
+
+    wallNow = wakeAt.plusSeconds(3)
+    model.onLightReading(checkLight(CameraLight.HIGHLIGHT, ambientLightAt(5_000f)))
+    assertEquals(FocusPhase.SEEKING_SUNLIGHT, model.state.value.phase)
+    wallNow = wakeAt.plusSeconds(6)
+    model.onLightReading(checkLight(CameraLight.HIGHLIGHT, ambientLightAt(5_000f)))
+    assertEquals(FocusPhase.FINAL_COUNTDOWN, model.state.value.phase)
   }
 
   @Test
@@ -394,10 +424,10 @@ class SunlightViewModelTest {
     model.startRoutine(debug = false)
     wallNow = wakeAt
     model.tick()
-    model.onLightReading(255)
+    model.onLightReading(LightCheck.BRIGHT)
     model.onCameraEvent(CameraEvent.STOPPED)
     wallNow = wakeAt.plusSeconds(3)
-    model.onLightReading(255)
+    model.onLightReading(LightCheck.BRIGHT)
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, model.state.value.phase)
   }
 

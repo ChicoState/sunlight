@@ -12,13 +12,13 @@ class MorningRoutineTest {
   @Test
   fun `light before wake-up cannot start the timer or contribute to detection`() {
     val routine = MorningRoutine(wakeAt, 5)
-    routine.acceptLight(255, wakeAt.minusSeconds(4))
-    routine.acceptLight(255, wakeAt.minusSeconds(1))
+    routine.acceptLight(true, wakeAt.minusSeconds(4))
+    routine.acceptLight(true, wakeAt.minusSeconds(1))
     assertEquals(FocusPhase.WAITING, routine.phase)
     assertNull(routine.countdownEndsAt)
     routine.advance(wakeAt)
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, routine.phase)
-    routine.acceptLight(255, wakeAt)
+    routine.acceptLight(true, wakeAt)
     assertNull(routine.countdownEndsAt)
   }
 
@@ -26,11 +26,11 @@ class MorningRoutineTest {
   fun `camera and simulated brightness start the selected duration after sustained light`() {
     val routine = MorningRoutine(wakeAt, 5)
     routine.advance(wakeAt)
-    routine.acceptLight(255, wakeAt)
-    routine.acceptLight(255, wakeAt.plusSeconds(3))
+    routine.acceptLight(true, wakeAt)
+    routine.acceptLight(true, wakeAt.plusSeconds(3))
     assertEquals(FocusPhase.FINAL_COUNTDOWN, routine.phase)
     assertEquals(wakeAt.plusSeconds(303), routine.countdownEndsAt)
-    routine.acceptLight(255, wakeAt.plusSeconds(5))
+    routine.acceptLight(true, wakeAt.plusSeconds(5))
     assertEquals(wakeAt.plusSeconds(303), routine.countdownEndsAt)
     routine.advance(wakeAt.plusSeconds(302))
     assertEquals(FocusPhase.FINAL_COUNTDOWN, routine.phase)
@@ -42,12 +42,12 @@ class MorningRoutineTest {
   fun `darkness interrupts the initial light check`() {
     val routine = MorningRoutine(wakeAt, 1)
     routine.advance(wakeAt)
-    routine.acceptLight(255, wakeAt)
-    routine.acceptLight(0, wakeAt.plusSeconds(2))
-    routine.acceptLight(255, wakeAt.plusSeconds(3))
-    routine.acceptLight(255, wakeAt.plusSeconds(5))
+    routine.acceptLight(true, wakeAt)
+    routine.acceptLight(false, wakeAt.plusSeconds(2))
+    routine.acceptLight(true, wakeAt.plusSeconds(3))
+    routine.acceptLight(true, wakeAt.plusSeconds(5))
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, routine.phase)
-    routine.acceptLight(255, wakeAt.plusSeconds(6))
+    routine.acceptLight(true, wakeAt.plusSeconds(6))
     assertEquals(wakeAt.plusSeconds(66), routine.countdownEndsAt)
   }
 
@@ -55,9 +55,9 @@ class MorningRoutineTest {
   fun `camera stops cannot carry a partial light check into the next start`() {
     val routine = MorningRoutine(wakeAt, 1)
     routine.advance(wakeAt)
-    routine.acceptLight(255, wakeAt)
+    routine.acceptLight(true, wakeAt)
     routine.resetLightCheck()
-    routine.acceptLight(255, wakeAt.plusSeconds(20))
+    routine.acceptLight(true, wakeAt.plusSeconds(20))
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, routine.phase)
   }
 
@@ -65,8 +65,8 @@ class MorningRoutineTest {
   fun `a later sunlight time resets an active countdown and requires light again`() {
     val routine = MorningRoutine(wakeAt, 15)
     routine.advance(wakeAt)
-    routine.acceptLight(255, wakeAt)
-    routine.acceptLight(255, wakeAt.plusSeconds(3))
+    routine.acceptLight(true, wakeAt)
+    routine.acceptLight(true, wakeAt.plusSeconds(3))
     assertEquals(FocusPhase.FINAL_COUNTDOWN, routine.phase)
 
     val laterTime = wakeAt.plusSeconds(300)
@@ -75,7 +75,7 @@ class MorningRoutineTest {
 
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, routine.phase)
     assertNull(routine.countdownEndsAt)
-    routine.acceptLight(255, laterTime)
+    routine.acceptLight(true, laterTime)
     assertNull(routine.countdownEndsAt)
   }
 
@@ -96,7 +96,7 @@ class MorningRoutineTest {
     val routine = MorningRoutine(wakeAt, 2, countdownEndsAt = endsAt)
     assertEquals(FocusPhase.FINAL_COUNTDOWN, routine.phase)
     assertEquals(endsAt, routine.countdownEndsAt)
-    routine.acceptLight(255, wakeAt.plusSeconds(60))
+    routine.acceptLight(true, wakeAt.plusSeconds(60))
     assertEquals(endsAt, routine.countdownEndsAt)
     routine.advance(endsAt)
     assertEquals(FocusPhase.COMPLETE, routine.phase)

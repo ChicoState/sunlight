@@ -1,29 +1,49 @@
 package edu.sunlight.screentime
 
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
-import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Binds front-camera analysis to the activity. Luminance is computed on a background thread and
- * readings are delivered on the main thread; frames stay in memory and are never stored.
+ * Checks front-camera frames and ambient light while the activity is resumed. Camera analysis runs
+ * in the background. Sensor readings and check results are handled on the main thread.
  */
 internal class SunlightCamera(
     private val activity: ComponentActivity,
-    private val onLightReading: (Int) -> Unit,
+    private val onLightReading: (LightCheck) -> Unit,
 ) {
+  private val sensors by lazy { activity.getSystemService(SensorManager::class.java) }
+  private var ambientListener: SensorEventListener? = null
   private var cameraProvider: ProcessCameraProvider? = null
   private var analysisExecutor: ExecutorService? = null
   @Volatile private var generation = 0
 
   fun start() {
-    val request = ++generation
-    analysisExecutor?.shutdown()
+    stop()
+    val request = generation
+    var ambient = AmbientLight.WAITING
+    if (
+        !listenForAmbientLight { lux ->
+          if (request != generation) return@listenForAmbientLight
+          val reading = ambientLightAt(lux)
+          if (reading != ambient) {
+            ambient = reading
+            if (reading != AmbientLight.BRIGHT) {
+              onLightReading(checkLight(CameraLight.DIM, reading))
+            }
+          }
+        }
+    ) {
+      ambient = AmbientLight.UNAVAILABLE
+    }
     val executor = Executors.newSingleThreadExecutor().also { analysisExecutor = it }
     val mainExecutor = ContextCompat.getMainExecutor(activity)
     val providerFuture = ProcessCameraProvider.getInstance(activity)
@@ -39,8 +59,12 @@ internal class SunlightCamera(
           analysis.setAnalyzer(executor) { frame ->
             try {
               if (request == generation) {
-                val luma = meanLuma(frame.planes[0].buffer)
-                mainExecutor.execute { if (request == generation) onLightReading(luma) }
+                val luma = frame.planes[0]
+                val cameraLight =
+                    cameraLightForFrame(luma.buffer, frame.width, frame.height, luma.rowStride)
+                mainExecutor.execute {
+                  if (request == generation) onLightReading(checkLight(cameraLight, ambient))
+                }
               }
             } finally {
               frame.close()
@@ -55,24 +79,27 @@ internal class SunlightCamera(
 
   fun stop() {
     generation++
+    ambientListener?.let { sensors?.unregisterListener(it) }
+    ambientListener = null
     cameraProvider?.unbindAll()
     cameraProvider = null
     analysisExecutor?.shutdown()
     analysisExecutor = null
   }
 
-  private fun meanLuma(buffer: ByteBuffer): Int {
-    val duplicate = buffer.duplicate()
-    var total = 0L
-    var count = 0
-    while (duplicate.hasRemaining()) {
-      total += duplicate.get().toInt() and UNSIGNED_BYTE_MASK
-      count += 1
-    }
-    return if (count == 0) 0 else (total / count).toInt()
-  }
+  private fun listenForAmbientLight(onReading: (Float) -> Unit): Boolean {
+    val manager = sensors ?: return false
+    val sensor = manager.getDefaultSensor(Sensor.TYPE_LIGHT) ?: return false
+    val listener =
+        object : SensorEventListener {
+          override fun onSensorChanged(event: SensorEvent) {
+            onReading(event.values[0])
+          }
 
-  private companion object {
-    const val UNSIGNED_BYTE_MASK = 0xff
+          override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+        }
+    val registered = manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+    if (registered) ambientListener = listener
+    return registered
   }
 }
