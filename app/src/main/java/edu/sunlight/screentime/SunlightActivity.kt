@@ -28,8 +28,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private const val FOCUS_SCREEN_BRIGHTNESS = 0.03f
-
 /**
  * Thin host for the morning routine: renders [SunlightViewModel] state and adapts Android-only
  * concerns (native pickers, camera permission and frames, window display mode) to it.
@@ -238,16 +236,11 @@ class SunlightActivity : ComponentActivity() {
 
   private fun enterFocusDisplay() {
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    window.attributes = window.attributes.apply { screenBrightness = FOCUS_SCREEN_BRIGHTNESS }
     hideSystemBars()
   }
 
   private fun leaveFocusDisplay() {
     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    window.attributes =
-        window.attributes.apply {
-          screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
     WindowCompat.getInsetsController(window, window.decorView)
         .show(WindowInsetsCompat.Type.systemBars())
   }
