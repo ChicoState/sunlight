@@ -80,10 +80,10 @@ internal fun SunlightScreen(
                     ),
                 modifier = Modifier.semantics { heading() },
             )
-            RoutineLabel(
-                "A brighter start to your day.",
-                if (active) SunlightPalette.nightSecondary else SunlightPalette.secondaryText,
-            )
+            val secondary =
+                if (active) SunlightPalette.nightSecondary else SunlightPalette.secondaryText
+            RoutineLabel("A brighter start to your day.", secondary)
+            StreakSummary(state.streak.currentStreak, accent, secondary)
           }
           MorningRoutinePanel(
               state,
