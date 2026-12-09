@@ -43,8 +43,8 @@ class SunlightActivity : ComponentActivity() {
 
   private var cameraRunning = false
   private val sunlightCamera =
-      SunlightCamera(this) { luma ->
-        viewModel.onLightReading(luma)
+      SunlightCamera(this) { reading ->
+        viewModel.onLightReading(reading)
         if (!viewModel.state.value.needsCamera) stopCamera()
       }
 
@@ -122,9 +122,13 @@ class SunlightActivity : ComponentActivity() {
     syncBlueLightFilter()
   }
 
-  override fun onStop() {
+  override fun onPause() {
     stopCamera()
     viewModel.onCameraEvent(CameraEvent.STOPPED)
+    super.onPause()
+  }
+
+  override fun onStop() {
     appInBackground = true
     syncBlueLightFilter()
     super.onStop()

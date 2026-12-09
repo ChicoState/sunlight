@@ -41,9 +41,9 @@ internal class MorningRoutine(
     }
   }
 
-  fun acceptLight(luma: Int, now: Instant) {
+  fun acceptLight(isBright: Boolean, now: Instant) {
     if (phase != FocusPhase.SEEKING_SUNLIGHT || now.isBefore(wakeAt)) return
-    if (luma < LIGHT_THRESHOLD) {
+    if (!isBright) {
       resetLightCheck()
       return
     }
@@ -66,7 +66,6 @@ internal class MorningRoutine(
   }
 
   private companion object {
-    const val LIGHT_THRESHOLD = 220
     val REQUIRED_BRIGHT_DURATION: Duration = Duration.ofSeconds(3)
   }
 }

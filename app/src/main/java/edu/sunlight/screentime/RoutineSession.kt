@@ -3,7 +3,6 @@ package edu.sunlight.screentime
 import androidx.lifecycle.SavedStateHandle
 import java.time.Instant
 
-private const val SIMULATED_BRIGHTNESS = 255
 private const val KEY_WAKE_AT = "session.wakeAt"
 private const val KEY_MINUTES = "session.sunlightMinutes"
 private const val KEY_COUNTDOWN_ENDS_AT = "session.countdownEndsAt"
@@ -43,13 +42,13 @@ internal class RoutineSession(
     val now = clock.now()
     routine.advance(now)
     if (isDebug && routine.phase == FocusPhase.SEEKING_SUNLIGHT) {
-      routine.acceptLight(SIMULATED_BRIGHTNESS, now)
+      routine.acceptLight(isBright = true, now)
     }
   }
 
   /** Camera frames are ignored during a debug test, which uses simulated light only. */
-  fun acceptCameraLight(luma: Int) {
-    if (!isDebug) routine.acceptLight(luma, clock.now())
+  fun acceptCameraLight(isBright: Boolean) {
+    if (!isDebug) routine.acceptLight(isBright, clock.now())
   }
 
   /** Returns false when the speed cannot apply, because this is not an active debug test. */
