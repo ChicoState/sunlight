@@ -11,6 +11,9 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 
 ## Current interface
 
+- Home displays a labeled streak count and a flame beneath the subtitle.
+  The flame uses the original colors of the highest milestone reached at 0, 1,
+  7, 30, or 100 days.
 - One morning panel groups the next upcoming Sunlight Time and sunlight duration.
   Home shows only that next occurrence. Its Add Sunlight Time action opens Alarms,
   where all unique daily times appear chronologically and can be added, edited, or
