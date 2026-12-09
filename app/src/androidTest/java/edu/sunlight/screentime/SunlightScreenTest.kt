@@ -81,15 +81,8 @@ class SunlightScreenTest {
   }
 
   @Test
-  fun homeShowsCurrentAndBestStreak() {
-    compose.setContent {
-      SunlightScreen(
-          screenState(FocusPhase.SETUP).copy(streak = StreakState(3, 7, LocalDate.of(2026, 11, 2))),
-          {},
-          {},
-          {},
-      )
-    }
+  fun streakSummaryShowsCurrentAndBestStreak() {
+    compose.setContent { StreakSummary(StreakState(3, 7, LocalDate.of(2026, 11, 2))) }
 
     compose.onNodeWithTag("streak-summary").assertIsDisplayed()
     compose.onNodeWithText("3-day streak").assertIsDisplayed()
