@@ -1,7 +1,11 @@
 package edu.sunlight.screentime
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +18,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -81,12 +86,64 @@ class SunlightScreenTest {
   }
 
   @Test
-  fun streakSummaryShowsCurrentAndBestStreak() {
-    compose.setContent { StreakSummary(StreakState(3, 7, LocalDate.of(2026, 11, 2))) }
+  fun homeShowsLabeledStreakCountThenIconBelowSubtitle() {
+    compose.setContent {
+      SunlightScreen(
+          screenState(FocusPhase.SETUP).copy(streak = StreakState(3, 7, LocalDate.of(2026, 11, 2))),
+          {},
+          {},
+          {},
+      )
+    }
 
-    compose.onNodeWithTag("streak-summary").assertIsDisplayed()
-    compose.onNodeWithText("3-day streak").assertIsDisplayed()
-    compose.onNodeWithText("Best: 7 days").assertIsDisplayed()
+    val subtitle = compose.onNodeWithText("A brighter start to your day.")
+    val streak = compose.onNodeWithTag("streak-summary")
+    val count = compose.onNodeWithText("Streak: 3")
+    val icon = compose.onNodeWithTag("streak-icon")
+    streak.assertIsDisplayed()
+    count.assertIsDisplayed()
+    icon.assertIsDisplayed()
+    assertTrue(
+        subtitle.fetchSemanticsNode().boundsInRoot.bottom <=
+            streak.fetchSemanticsNode().boundsInRoot.top
+    )
+    assertTrue(
+        count.fetchSemanticsNode().boundsInRoot.right <= icon.fetchSemanticsNode().boundsInRoot.left
+    )
+  }
+
+  @Test
+  fun homeStreakFlameKeepsDrawableColorsAcrossMilestones() {
+    val current = mutableIntStateOf(0)
+    compose.setContent {
+      SunlightScreen(
+          screenState(FocusPhase.SETUP).copy(streak = StreakState(current.intValue)),
+          {},
+          {},
+          {},
+      )
+    }
+
+    val milestones =
+        mapOf(
+            0..0 to setOf(Color(0xFF9299A4), Color(0xFFCBD0D7)),
+            1..6 to setOf(Color(0xFFFF6723), Color(0xFFFFB02E)),
+            7..29 to setOf(Color(0xFFE53935), Color(0xFFFF9E42)),
+            30..99 to setOf(Color(0xFF2879EF), Color(0xFF75E5FF)),
+            100..101 to setOf(Color(0xFF923FE6), Color(0xFFE9A0FF)),
+        )
+    for ((days, colors) in milestones) {
+      for (day in setOf(days.first, days.last)) {
+        compose.runOnIdle { current.intValue = day }
+        val pixels = compose.onNodeWithTag("streak-icon").captureToImage().toPixelMap()
+        val actualColors =
+            List(pixels.height) { y -> List(pixels.width) { x -> pixels[x, y] } }.flatten().toSet()
+        assertTrue(
+            "Streak of $day days should render both drawable colors",
+            actualColors.containsAll(colors),
+        )
+      }
+    }
   }
 
   @Test

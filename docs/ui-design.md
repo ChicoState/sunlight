@@ -11,6 +11,9 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 
 ## Current interface
 
+- Home displays a labeled streak count and a flame beneath the subtitle.
+  The flame uses the original colors of the highest milestone reached at 0, 1,
+  7, 30, or 100 days.
 - One morning panel groups the next upcoming Sunlight Time and sunlight duration.
   Home shows only that next occurrence. Its Add Sunlight Time action opens Alarms,
   where all unique daily times appear chronologically and can be added, edited, or
@@ -25,10 +28,17 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 - The normal routine waits until the next Sunlight Time before requesting camera
   permission or opening the camera. Each later time clears an active countdown or
   partial reading and starts a fresh check. If permission is denied, keep an Allow camera action.
-  Camera frames stay in memory; no images are saved or transmitted.
+  The light check requires three seconds of qualifying brightness. On phones
+  with an ambient light sensor, the check requires at least 5,000 lux around
+  the phone along with a bright overall camera frame, near-saturated pixels
+  covering at least 10% of the frame, or a compact near-saturated spot such as
+  the solar disk. If the sensor is absent or Android cannot enable it, a bright
+  overall camera frame is required.
+  Home shows when the surrounding light or the camera scene is too dim.
+  Camera frames stay in memory. The app does not save or transmit images.
 - Debug builds show a secondary “Debug: simulate sunlight” action. This starts
   a marked test immediately without camera access or changing the saved schedule.
-  Simulated readings use the same brightness detector as camera frames.
+  Simulated readings exercise the same three-second check as the camera.
   Release builds do not expose the action, and the handler rejects it too.
 - During an active debug run, show a native Time speed slider from 1×–100×.
   Apply every drag update immediately, with an accessible current-speed label.
