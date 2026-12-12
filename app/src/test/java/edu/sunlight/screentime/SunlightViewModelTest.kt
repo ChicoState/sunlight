@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -25,12 +26,18 @@ import org.junit.Test
 private const val COLLECTOR_LOOP_LIMIT = 100
 
 class SunlightViewModelTest {
+  private val testJob = SupervisorJob()
   private var wallNow = Instant.parse("2026-10-22T05:00:00Z")
   private var elapsedNanos = 0L
   private val wakeAt =
       requireNotNull(
           SessionPlanner.nextRelease(wallNow, listOf(LocalTime.of(7, 0)), ZoneId.systemDefault())
       )
+
+  @After
+  fun cancelViewModelScopes() {
+    testJob.cancel()
+  }
 
   private fun settings(minutes: Int = 5): Preferences =
       preferencesOf(
@@ -51,7 +58,7 @@ class SunlightViewModelTest {
           debugAvailable = debugAvailable,
           wallClock = { wallNow },
           elapsedNanos = { elapsedNanos },
-          scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+          scope = CoroutineScope(SupervisorJob(testJob) + Dispatchers.Unconfined),
       )
 
   private fun SunlightViewModel.reachCountdown() {
@@ -106,7 +113,12 @@ class SunlightViewModelTest {
   fun `countdown reaches completion`() {
     val model = viewModel()
     model.reachCountdown()
-    wallNow = wakeAt.plusSeconds(3 + 5 * 60)
+    val deadline = requireNotNull(model.state.value.countdownEndsAt)
+    wallNow = deadline.minusNanos(1)
+    model.tick()
+    assertEquals(FocusPhase.FINAL_COUNTDOWN, model.state.value.phase)
+
+    wallNow = deadline
     model.tick()
     assertEquals(FocusPhase.COMPLETE, model.state.value.phase)
     assertFalse(model.state.value.phase.isActive())
@@ -137,7 +149,8 @@ class SunlightViewModelTest {
 
     model.tick()
 
-    assertEquals(0, runBlocking { StreakRepository(store).streak.first().currentStreak })
+    assertEquals(FocusPhase.COMPLETE, model.state.value.phase)
+    assertEquals(StreakState(), runBlocking { StreakRepository(store).streak.first() })
   }
 
   @Test

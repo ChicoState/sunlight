@@ -1,5 +1,10 @@
 package edu.sunlight.screentime
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.IntentFilter
+import android.provider.Settings
 import android.view.KeyEvent
 import android.widget.NumberPicker
 import android.widget.SeekBar
@@ -19,6 +24,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -77,19 +83,35 @@ class MorningRoutineFlowTest {
     }
     onView(withText("Save")).inRoot(isDialog()).perform(click())
     compose.onNodeWithTag("tab-Home").performClick()
-    compose.onNodeWithText("Try morning routine").performScrollTo().performClick()
-    onView(withText("Enable Android Night Light?")).inRoot(isDialog()).check { _, error ->
-      if (error != null) throw error
+
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val overlaySettings =
+        instrumentation.addMonitor(
+            IntentFilter(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
+              addDataScheme("package")
+            },
+            Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null),
+            true,
+        )
+    try {
+      val hasNightLightSettings =
+          Intent(Settings.ACTION_NIGHT_DISPLAY_SETTINGS)
+              .resolveActivity(compose.activity.packageManager) != null
+      compose.onNodeWithText("Try morning routine").performScrollTo().performClick()
+      if (hasNightLightSettings) {
+        onView(withText("Not now")).inRoot(isDialog()).perform(click())
+      }
+      compose
+          .onNodeWithText("Waiting for the next Sunlight Time.")
+          .performScrollTo()
+          .assertIsDisplayed()
+      compose.onNodeWithText("Allow camera").assertDoesNotExist()
+      compose.onNodeWithText("Debug: simulate sunlight").assertDoesNotExist()
+      compose.onNodeWithTag("debug-speed").assertDoesNotExist()
+      compose.onNodeWithText("Hold to exit early").performTouchInput { longClick() }
+    } finally {
+      instrumentation.removeMonitor(overlaySettings)
     }
-    onView(withText("Not now")).inRoot(isDialog()).perform(click())
-    compose
-        .onNodeWithText("Waiting for the next Sunlight Time.")
-        .performScrollTo()
-        .assertIsDisplayed()
-    compose.onNodeWithText("Allow camera").assertDoesNotExist()
-    compose.onNodeWithText("Debug: simulate sunlight").assertDoesNotExist()
-    compose.onNodeWithTag("debug-speed").assertDoesNotExist()
-    compose.onNodeWithText("Hold to exit early").performTouchInput { longClick() }
   }
 
   @Test
