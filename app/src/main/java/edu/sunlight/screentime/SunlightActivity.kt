@@ -3,27 +3,20 @@ package edu.sunlight.screentime
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
-import android.widget.TimePicker
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import java.time.LocalTime
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -34,12 +27,7 @@ import kotlinx.coroutines.launch
  */
 @Suppress("TooManyFunctions")
 class SunlightActivity : ComponentActivity() {
-  private val debugAvailable: Boolean
-    get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-  private val viewModel: SunlightViewModel by viewModels {
-    SunlightViewModel.factory(this, debugAvailable)
-  }
+  private val viewModel: SunlightViewModel by viewModels { SunlightViewModel.factory(this) }
 
   private var cameraRunning = false
   private val sunlightCamera =
@@ -76,15 +64,13 @@ class SunlightActivity : ComponentActivity() {
               )
             }
           },
-          onDebugSunlight = { viewModel.startRoutine(debug = true) },
           onEnableCamera = {
             if (viewModel.state.value.needsCamera) {
               cameraPermission.launch(Manifest.permission.CAMERA)
             }
           },
-          onDebugSpeedChange = viewModel::changeDebugSpeed,
           onEditSunlightTime = { chooseSunlightTime(it) },
-          onRemoveSunlightTime = viewModel::removeSunlightTime,
+          onRemoveSunlightTime = { viewModel.changeSunlightTime(it, null) },
           blockedAppsPage = { night -> BlockedAppsRoute(night) },
       )
     }
@@ -95,7 +81,7 @@ class SunlightActivity : ComponentActivity() {
           viewModel.state
               .map { it.phase.isActive() }
               .distinctUntilChanged()
-              .collect(::applyFocusDisplay)
+              .collect { applyFocusDisplay(it) }
         }
         launch {
           viewModel.state.collect { state ->
@@ -134,28 +120,12 @@ class SunlightActivity : ComponentActivity() {
     super.onStop()
   }
 
-  private fun chooseSunlightTime(existingTime: LocalTime?) {
-    if (viewModel.state.value.phase.isActive()) return
-    val current =
-        existingTime
-            ?: viewModel.state.value.nextSunlightTime
-            ?: LocalTime.of(DEFAULT_RELEASE_HOUR, 0)
-    val pickerView = layoutInflater.inflate(R.layout.release_time_picker, null)
-    val picker = pickerView.findViewById<TimePicker>(R.id.release_time_picker)
-    picker.setIs24HourView(false)
-    picker.hour = current.hour
-    picker.minute = current.minute
-    AlertDialog.Builder(this)
-        .setTitle(if (existingTime == null) "Add Sunlight Time" else "Edit Sunlight Time")
-        .setView(pickerView)
-        .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton("Save") { _, _ ->
-          // Commit any keyboard edit before reading the native spinner's value.
-          picker.clearFocus()
-          val selected = LocalTime.of(picker.hour, picker.minute)
-          viewModel.saveSunlightTime(existingTime, selected)
-        }
-        .show()
+  private fun chooseSunlightTime(existing: SunlightTime?) {
+    val state = viewModel.state.value
+    if (state.phase.isActive()) return
+    showSunlightTimePicker(existing, state.nextSunlightTime) { replacement ->
+      viewModel.changeSunlightTime(existing?.time, replacement)
+    }
   }
 
   private fun beginRoutine() {
@@ -223,7 +193,8 @@ class SunlightActivity : ComponentActivity() {
     AlertDialog.Builder(this)
         .setTitle("Enable Android Night Light?")
         .setMessage(
-            "Night Light is Android's built-in blue-light filter. Open its settings to enable it and choose your preferred intensity."
+            "Night Light is Android's built-in blue-light filter. " +
+                "Open its settings to enable it and choose your preferred intensity."
         )
         .setNegativeButton("Not now") { _, _ -> requestOverlayPermissionIfNeeded() }
         .setPositiveButton("Open settings") { _, _ ->
@@ -232,31 +203,5 @@ class SunlightActivity : ComponentActivity() {
         }
         .setOnCancelListener { requestOverlayPermissionIfNeeded() }
         .show()
-  }
-
-  private fun applyFocusDisplay(active: Boolean) {
-    if (active) enterFocusDisplay() else leaveFocusDisplay()
-  }
-
-  private fun enterFocusDisplay() {
-    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    hideSystemBars()
-  }
-
-  private fun leaveFocusDisplay() {
-    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    WindowCompat.getInsetsController(window, window.decorView)
-        .show(WindowInsetsCompat.Type.systemBars())
-  }
-
-  private fun hideSystemBars() {
-    WindowCompat.getInsetsController(window, window.decorView).apply {
-      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      hide(WindowInsetsCompat.Type.systemBars())
-    }
-  }
-
-  private companion object {
-    const val DEFAULT_RELEASE_HOUR = 7
   }
 }

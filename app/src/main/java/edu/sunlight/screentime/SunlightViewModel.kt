@@ -50,7 +50,7 @@ internal class SunlightViewModel(
     scope: CoroutineScope,
 ) : ViewModel(scope) {
   private var session = RoutineSession.restore(savedState, wallClock, elapsedNanos)
-  private var announcedPhase = session?.routine?.phase
+  private var announcedPhase = session?.routine?.phase ?: FocusPhase.SETUP
   private var status: String = savedState[KEY_STATUS] ?: ""
   private var routineSettings = RoutineSettings()
   private var savedStreak = StreakState()
@@ -60,6 +60,10 @@ internal class SunlightViewModel(
   val state: StateFlow<SunlightScreenState> = mutableState.asStateFlow()
 
   init {
+    if (!debugAvailable && session?.isDebug == true) {
+      session = null
+      status = ""
+    }
     update {}
     viewModelScope.launch { settings.settings.collect { update { routineSettings = it } } }
     viewModelScope.launch { streaks.streak.collect { update { savedStreak = it } } }
@@ -86,10 +90,11 @@ internal class SunlightViewModel(
       val now = current.now()
       if (!current.isDebug) {
         val nextDue =
-            latestScheduledTimeDue(
+            SessionPlanner.latestSunlightTimeDue(
                 current.routine.wakeAt,
                 now,
                 routineSettings.sunlightTimes,
+                ZoneId.systemDefault(),
             )
         if (nextDue != null) {
           current.routine.reset(nextDue)
@@ -103,10 +108,10 @@ internal class SunlightViewModel(
   fun startRoutine(debug: Boolean) {
     if (session?.routine?.phase?.isActive() == true) return
     val now = wallClock.now()
-    val times = routineSettings.sunlightTimes
+    val zone = ZoneId.systemDefault()
     val wakeAt =
         if (debug) now.takeIf { debugAvailable }
-        else SessionPlanner.nextRelease(now, times, ZoneId.systemDefault())
+        else SessionPlanner.nextSunlightTime(now, routineSettings.sunlightTimes, zone)
     update {
       if (wakeAt == null) {
         if (!debug) status = "Add at least one Sunlight Time first."
@@ -115,7 +120,7 @@ internal class SunlightViewModel(
             if (debug) DebugRoutineClock(DebugClock(now, elapsedNanos()), elapsedNanos) else null
         val routine = MorningRoutine(wakeAt, routineSettings.sunlightMinutes)
         session = RoutineSession(routine, debugClock, wallClock).also { it.advance() }
-        val wakeTime = wakeAt.atZone(ZoneId.systemDefault()).toLocalTime()
+        val wakeTime = wakeAt.atZone(zone).toLocalTime()
         status =
             if (debug) "Debug test: simulated sunlight. Camera stays off."
             else
@@ -130,32 +135,15 @@ internal class SunlightViewModel(
     status = "You exited the morning routine preview early."
   }
 
-  fun saveReleaseTime(time: LocalTime) {
-    saveSunlightTime(null, time)
-  }
-
-  fun saveSunlightTime(existingTime: LocalTime?, newTime: LocalTime) {
+  fun changeSunlightTime(existingTime: LocalTime?, replacement: SunlightTime?) {
     if (session?.routine?.phase?.isActive() == true) return
-    val currentTimes = routineSettings.sunlightTimes
-    val updated =
-        if (existingTime != null) currentTimes.filterNot { it == existingTime } + newTime
-        else currentTimes + newTime
-    val newTimes = normalizeSunlightTimes(updated)
-    update {
-      routineSettings = routineSettings.copy(sunlightTimes = newTimes)
-      status = "Sunlight Time saved for ${displayTime(newTime)}."
+    val message =
+        if (replacement != null) "Sunlight Time saved for ${displayTime(replacement.time)}."
+        else "Removed the ${displayTime(requireNotNull(existingTime))} Sunlight Time."
+    viewModelScope.launch {
+      settings.changeSunlightTime(existingTime, replacement)
+      update { status = message }
     }
-    viewModelScope.launch { settings.saveSunlightTimes(newTimes) }
-  }
-
-  fun removeSunlightTime(time: LocalTime) {
-    if (session?.routine?.phase?.isActive() == true) return
-    val newTimes = routineSettings.sunlightTimes.filterNot { it == time }
-    update {
-      routineSettings = routineSettings.copy(sunlightTimes = newTimes)
-      status = "Removed the ${displayTime(time)} Sunlight Time."
-    }
-    viewModelScope.launch { settings.saveSunlightTimes(newTimes) }
   }
 
   /** Duration is frozen during a routine; each routine snapshots it when it starts. */
@@ -213,46 +201,33 @@ internal class SunlightViewModel(
   private inline fun update(change: () -> Unit) {
     change()
     val current = session
-    val phase = current?.routine?.phase
-    val completedNormally =
-        current != null &&
-            phase == FocusPhase.COMPLETE &&
-            announcedPhase != FocusPhase.COMPLETE &&
-            !current.isDebug
-    if (current != null && phase != announcedPhase) {
-      phaseNotice(current)?.let { status = it }
+    val phase = current?.routine?.phase ?: FocusPhase.SETUP
+    val phaseChanged = phase != announcedPhase
+    val debugMode = current?.isDebug == true
+    if (phaseChanged) {
+      current?.let(::phaseNotice)?.let { status = it }
     }
     announcedPhase = phase
     if (current == null) RoutineSession.clear(savedState) else current.saveTo(savedState)
     savedState[KEY_STATUS] = status
     val now = current?.now() ?: wallClock.now()
+    val zone = ZoneId.systemDefault()
     val nextAt =
-        if (current != null && !current.isDebug) {
-          SessionPlanner.nextRelease(
-              current.routine.wakeAt,
-              routineSettings.sunlightTimes,
-              ZoneId.systemDefault(),
-          )
-        } else {
-          SessionPlanner.nextRelease(
-              now,
-              routineSettings.sunlightTimes,
-              ZoneId.systemDefault(),
-          )
-        }
-    val nextSunlightTime = nextAt?.atZone(ZoneId.systemDefault())?.toLocalTime()
+        current?.pendingSunlightAt
+            ?: SessionPlanner.nextSunlightTime(now, routineSettings.sunlightTimes, zone)
+    val next = nextAt?.atZone(zone)
     mutableState.value =
         SunlightScreenState(
-            nextSunlightTime = nextSunlightTime,
-            phase = phase ?: FocusPhase.SETUP,
+            nextSunlightTime = next?.toLocalTime(),
+            nextSunlightDay = next?.dayOfWeek,
+            phase = phase,
             statusMessage = status,
             displayNow = now,
             countdownEndsAt = current?.routine?.countdownEndsAt,
             sunlightMinutes = routineSettings.sunlightMinutes,
-            debugAvailable = debugAvailable,
-            debugMode = current?.isDebug ?: false,
+            debugMode = debugMode,
             cameraPermissionNeeded = current?.cameraPermissionNeeded ?: false,
-            debugSpeed = current?.debugSpeed ?: 1,
+            debugSpeed = current?.debugSpeed ?: REAL_TIME_SPEED,
             streak =
                 savedStreak.copy(
                     currentStreak =
@@ -260,13 +235,13 @@ internal class SunlightViewModel(
                 ),
             sunlightTimes = routineSettings.sunlightTimes,
         )
-    if (completedNormally) {
+    if (phaseChanged && phase == FocusPhase.COMPLETE && !debugMode) {
       viewModelScope.launch { streaks.recordCompletion(LocalDate.now()) }
     }
   }
 
   companion object {
-    fun factory(context: Context, debugAvailable: Boolean): ViewModelProvider.Factory {
+    fun factory(context: Context): ViewModelProvider.Factory {
       val appContext = context.applicationContext
       return viewModelFactory {
         initializer {
@@ -274,7 +249,7 @@ internal class SunlightViewModel(
               savedState = createSavedStateHandle(),
               settings = SettingsRepository(appContext.focusDataStore),
               streaks = StreakRepository(appContext.focusDataStore),
-              debugAvailable = debugAvailable,
+              debugAvailable = false,
               wallClock = { Instant.now() },
               elapsedNanos = SystemClock::elapsedRealtimeNanos,
               scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
@@ -293,17 +268,3 @@ private fun phaseNotice(session: RoutineSession): String? =
       FocusPhase.COMPLETE -> "Your morning timer is complete."
       else -> null
     }
-
-private fun latestScheduledTimeDue(
-    wakeAt: Instant,
-    now: Instant,
-    times: List<LocalTime>,
-): Instant? {
-  var latestDue: Instant? = null
-  var next = SessionPlanner.nextRelease(wakeAt, times, ZoneId.systemDefault())
-  while (next != null && !now.isBefore(next)) {
-    latestDue = next
-    next = SessionPlanner.nextRelease(next, times, ZoneId.systemDefault())
-  }
-  return latestDue
-}

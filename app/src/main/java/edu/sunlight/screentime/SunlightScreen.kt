@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalTime
 
+private val pageSaver =
+    Saver<SunlightPage, String>(
+        save = { it.label },
+        restore = { saved -> SunlightPage.entries.firstOrNull { it.label == saved } },
+    )
+
 @Suppress("FunctionNaming", "LongMethod", "LongParameterList")
 @Composable
 internal fun SunlightScreen(
@@ -44,14 +51,12 @@ internal fun SunlightScreen(
     onBeginFocus: () -> Unit,
     onEndSession: () -> Unit,
     onChooseDuration: () -> Unit = {},
-    onDebugSunlight: () -> Unit = {},
     onEnableCamera: () -> Unit = {},
-    onDebugSpeedChange: (Int) -> Unit = {},
-    onEditSunlightTime: (LocalTime) -> Unit = {},
+    onEditSunlightTime: (SunlightTime) -> Unit = {},
     onRemoveSunlightTime: (LocalTime) -> Unit = {},
     blockedAppsPage: (@Composable (night: Boolean) -> Unit)? = null,
 ) {
-  var page by rememberSaveable { mutableStateOf("Home") }
+  var page by rememberSaveable(stateSaver = pageSaver) { mutableStateOf(SunlightPage.HOME) }
   val active = state.phase.isActive()
   val accent = if (active) SunlightPalette.nightAccent else SunlightPalette.sunlightAccent
   Column(
@@ -60,59 +65,58 @@ internal fun SunlightScreen(
           .safeDrawingPadding()
   ) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
-      if (page == "Home") {
-        Column(
-            Modifier.widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            BasicText(
-                "Sunlight",
-                style =
-                    TextStyle(
-                        color = accent,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                modifier = Modifier.semantics { heading() },
+      when (page) {
+        SunlightPage.HOME ->
+            Column(
+                Modifier.widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                BasicText(
+                    "Sunlight",
+                    style =
+                        TextStyle(
+                            color = accent,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    modifier = Modifier.semantics { heading() },
+                )
+                val secondary =
+                    if (active) SunlightPalette.nightSecondary else SunlightPalette.secondaryText
+                RoutineLabel("A brighter start to your day.", secondary)
+                StreakSummary(state.streak.currentStreak, accent, secondary)
+              }
+              MorningRoutinePanel(
+                  state,
+                  onManageTimes = { page = SunlightPage.ALARMS },
+                  onAddTime = {
+                    page = SunlightPage.ALARMS
+                    onAddSunlightTime()
+                  },
+                  onChooseDuration = onChooseDuration,
+              )
+              if (!active) {
+                HomeActions(state, onBeginFocus)
+              }
+              if (state.cameraPermissionNeeded && !state.debugMode) {
+                RoutineAction("Allow camera", onEnableCamera, filled = false, accent = accent)
+              }
+            }
+        SunlightPage.ALARMS ->
+            SunlightTimesPage(
+                state,
+                onAddSunlightTime,
+                onEditSunlightTime,
+                onRemoveSunlightTime,
             )
-            val secondary =
-                if (active) SunlightPalette.nightSecondary else SunlightPalette.secondaryText
-            RoutineLabel("A brighter start to your day.", secondary)
-            StreakSummary(state.streak.currentStreak, accent, secondary)
-          }
-          MorningRoutinePanel(
-              state,
-              onManageTimes = { page = "Alarms" },
-              onAddTime = {
-                page = "Alarms"
-                onAddSunlightTime()
-              },
-              onChooseDuration = onChooseDuration,
-              onDebugSpeedChange = onDebugSpeedChange,
-          )
-          if (!active) {
-            HomeActions(state, onBeginFocus, onDebugSunlight)
-          }
-          if (state.cameraPermissionNeeded && !state.debugMode) {
-            RoutineAction("Allow camera", onEnableCamera, filled = false, accent = accent)
-          }
-        }
-      } else if (page == "Alarms") {
-        SunlightTimesPage(
-            state,
-            onAddSunlightTime,
-            onEditSunlightTime,
-            onRemoveSunlightTime,
-        )
-      } else if (page == "Blocked apps" && blockedAppsPage != null) {
-        blockedAppsPage(active)
-      } else {
-        PlaceholderPage(page, accent)
+        SunlightPage.BLOCKED_APPS ->
+            if (blockedAppsPage != null) blockedAppsPage(active)
+            else PlaceholderPage(SunlightPage.BLOCKED_APPS, accent)
       }
     }
     if (active) {
@@ -126,17 +130,17 @@ internal fun SunlightScreen(
 
 @Suppress("FunctionNaming")
 @Composable
-private fun PlaceholderPage(page: String, accent: Color) {
+private fun PlaceholderPage(page: SunlightPage, accent: Color) {
   BasicText(
-      page,
+      page.label,
       style = TextStyle(color = accent, fontSize = 28.sp),
-      modifier = Modifier.padding(24.dp).testTag("page-$page").semantics { heading() },
+      modifier = Modifier.padding(24.dp).testTag("page-${page.label}").semantics { heading() },
   )
 }
 
 @Suppress("FunctionNaming")
 @Composable
-private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit, onDebug: () -> Unit) {
+private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit) {
   RoutineAction(
       if (state.phase == FocusPhase.COMPLETE) "Try morning routine again"
       else "Try morning routine",
@@ -146,13 +150,6 @@ private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit, onDebug
       "Preview: no alarm rings. One light check starts your timer; selected apps unlock when it finishes.",
       SunlightPalette.secondaryText,
   )
-  if (state.debugAvailable) {
-    RoutineAction("Debug: simulate sunlight", onDebug, filled = false)
-    RoutineLabel(
-        "Starts a test now using simulated camera brightness. Your saved schedule stays the same.",
-        SunlightPalette.secondaryText,
-    )
-  }
 }
 
 @Suppress("FunctionNaming")

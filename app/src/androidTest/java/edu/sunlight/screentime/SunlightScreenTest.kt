@@ -149,7 +149,8 @@ class SunlightScreenTest {
   @Test
   fun bottomNavigationOpensSeparatePagesAndReturnsHome() {
     compose.setContent { SunlightScreen(screenState(FocusPhase.SETUP), {}, {}, {}) }
-    listOf("Blocked apps", "Alarms", "Settings").forEach { page ->
+    compose.onNodeWithTag("tab-Settings").assertDoesNotExist()
+    listOf("Blocked apps", "Alarms").forEach { page ->
       compose.onNodeWithTag("tab-$page").assertIsDisplayed().performClick().assertIsSelected()
       compose.onNodeWithTag("page-$page").assertIsDisplayed()
       compose.onNodeWithText("Try morning routine").assertDoesNotExist()
@@ -201,7 +202,7 @@ class SunlightScreenTest {
     compose.setContent {
       SunlightScreen(screenState(FocusPhase.FINAL_COUNTDOWN), {}, {}, { ends++ })
     }
-    compose.onNodeWithTag("tab-Settings").performClick()
+    compose.onNodeWithTag("tab-Alarms").performClick().assertIsSelected()
     compose.onNodeWithText("Hold to exit early").performTouchInput { longClick() }
     compose.runOnIdle { assertEquals(1, ends) }
   }
@@ -225,28 +226,6 @@ class SunlightScreenTest {
     compose.runOnIdle { assertEquals(1, edits) }
   }
 
-  @Test
-  fun debugActionIsExplicitAndAbsentFromReleaseUi() {
-    compose.setContent { SunlightScreen(screenState(FocusPhase.SETUP), {}, {}, {}) }
-    compose.onNodeWithText("Debug: simulate sunlight").assertDoesNotExist()
-  }
-
-  @Test
-  fun debugButtonStartsTheInjectedLightTest() {
-    var tests = 0
-    compose.setContent {
-      SunlightScreen(
-          screenState(FocusPhase.SETUP).copy(debugAvailable = true),
-          {},
-          {},
-          {},
-          onDebugSunlight = { tests++ },
-      )
-    }
-    compose.onNodeWithText("Debug: simulate sunlight").performScrollTo().performClick()
-    compose.runOnIdle { assertEquals(1, tests) }
-  }
-
   private fun screenState(phase: FocusPhase): SunlightScreenState {
     val now = Instant.parse("2026-10-21T06:00:00Z")
     return SunlightScreenState(
@@ -255,7 +234,7 @@ class SunlightScreenTest {
         statusMessage = "Session status",
         displayNow = now,
         countdownEndsAt = now.plusSeconds(899),
-        sunlightTimes = listOf(LocalTime.of(7, 0), LocalTime.of(13, 5)),
+        sunlightTimes = listOf(SunlightTime(LocalTime.of(7, 0)), SunlightTime(LocalTime.of(13, 5))),
     )
   }
 }

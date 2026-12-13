@@ -23,16 +23,12 @@ class BlueLightFilterService : Service() {
   private var overlay: View? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (intent?.action == ACTION_STOP) {
+    if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this)) {
       stopSelf()
-      return START_NOT_STICKY
+    } else {
+      showForegroundNotification()
+      showOverlay()
     }
-    if (!Settings.canDrawOverlays(this)) {
-      stopSelf()
-      return START_NOT_STICKY
-    }
-    showForegroundNotification()
-    showOverlay()
     return START_NOT_STICKY
   }
 

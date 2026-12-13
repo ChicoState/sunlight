@@ -7,6 +7,7 @@ private const val MEAN_LIGHT_THRESHOLD = 224
 private const val HIGHLIGHT_THRESHOLD = 235
 private const val HIGHLIGHT_PIXEL_DIVISOR = 10
 private const val HIGHLIGHT_SURROUND_DIVISOR = 25
+private const val MIN_HIGHLIGHT_SURROUND_RADIUS = 2
 
 internal enum class CameraLight {
   DIM,
@@ -25,9 +26,13 @@ internal fun cameraLightForFrame(
   if (pixels == 0) return CameraLight.DIM
 
   val start = luma.position()
-  val horizontalRadius = (width / HIGHLIGHT_SURROUND_DIVISOR).coerceAtLeast(2)
-  val verticalRadius = (height / HIGHLIGHT_SURROUND_DIVISOR).coerceAtLeast(2)
+  val horizontalRadius =
+      (width / HIGHLIGHT_SURROUND_DIVISOR).coerceAtLeast(MIN_HIGHLIGHT_SURROUND_RADIUS)
+  val verticalRadius =
+      (height / HIGHLIGHT_SURROUND_DIVISOR).coerceAtLeast(MIN_HIGHLIGHT_SURROUND_RADIUS)
   val verticalOffset = verticalRadius * rowStride
+  val interiorRows = verticalRadius until height - verticalRadius
+  val interiorColumns = horizontalRadius until width - horizontalRadius
   var highlights = 0
   var hasCompactHighlight = false
   var total = 0L
@@ -40,13 +45,7 @@ internal fun cameraLightForFrame(
       if (value < HIGHLIGHT_THRESHOLD) continue
 
       highlights++
-      if (
-          !hasCompactHighlight &&
-              row >= verticalRadius &&
-              row < height - verticalRadius &&
-              column >= horizontalRadius &&
-              column < width - horizontalRadius
-      ) {
+      if (!hasCompactHighlight && row in interiorRows && column in interiorColumns) {
         hasCompactHighlight =
             isCompactHighlight(luma, index, rowStride, horizontalRadius, verticalOffset)
       }

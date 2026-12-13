@@ -11,9 +11,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
+import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
+import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import java.time.DayOfWeek
+import java.time.LocalTime
+import org.hamcrest.Matchers.not
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -23,7 +31,21 @@ class ReleaseTimePickerTest {
   @get:Rule val compose = createAndroidComposeRule<SunlightActivity>()
 
   @Test
-  fun addingAfternoonTimeAndCancellingAnEditPreservesSelection() {
+  fun nightlyLockPickerShowsOnlyTheDailyLockTimeControls() {
+    var saved: LocalTime? = null
+    compose.activityRule.scenario.onActivity { activity ->
+      showLockTimePicker(activity, LocalTime.of(22, 0)) { saved = it }
+    }
+
+    onView(withText("Every day")).inRoot(isDialog()).check(doesNotExist())
+    setPickerTime(21, 30)
+    onView(withText("Set time")).inRoot(isDialog()).perform(click())
+    compose.runOnIdle { assertEquals(LocalTime.of(21, 30), saved) }
+  }
+
+  @Test
+  fun selectedWeekdaySurvivesRecreationAndCancellingAnEdit() {
+    val monday = displayDay(DayOfWeek.MONDAY)
     openAddPicker()
     onView(isAssignableFrom(TimePicker::class.java)).inRoot(isDialog()).check { view, error ->
       if (error != null) throw error
@@ -32,14 +54,16 @@ class ReleaseTimePickerTest {
       picker.hour = 13
       picker.minute = 5
     }
+    onView(withText("Every day")).inRoot(isDialog()).perform(scrollTo(), click())
+    onView(withText("Save")).inRoot(isDialog()).check(matches(not(isEnabled())))
+    onView(withText(monday)).inRoot(isDialog()).perform(scrollTo(), click())
     onView(withText("Save")).inRoot(isDialog()).perform(click())
+    waitForTime("sunlight-time-13-5")
     compose.onNodeWithText("1:05 PM").performScrollTo().assertIsDisplayed()
 
     compose.activityRule.scenario.recreate()
     compose.onNodeWithTag("tab-Alarms").performClick()
-    compose.waitUntil(5_000) {
-      compose.onAllNodesWithTag("sunlight-time-13-5").fetchSemanticsNodes().isNotEmpty()
-    }
+    waitForTime("sunlight-time-13-5")
 
     compose.onNodeWithTag("sunlight-time-13-5").performClick()
     onView(isAssignableFrom(TimePicker::class.java)).inRoot(isDialog()).check { view, error ->
@@ -49,6 +73,10 @@ class ReleaseTimePickerTest {
       assertEquals(5, picker.minute)
       picker.hour = 0
     }
+    onView(withText(monday)).inRoot(isDialog()).check(matches(isChecked()))
+    onView(withText(displayDay(DayOfWeek.TUESDAY)))
+        .inRoot(isDialog())
+        .check(matches(not(isChecked())))
     onView(withText("Cancel")).inRoot(isDialog()).perform(click())
     compose.onNodeWithText("1:05 PM").performScrollTo().assertIsDisplayed()
   }
@@ -62,16 +90,21 @@ class ReleaseTimePickerTest {
     compose.onNodeWithText("Add Sunlight Time").performClick()
     setPickerTime(14, 18)
     onView(withText("Save")).inRoot(isDialog()).perform(click())
+    waitForTime("sunlight-time-14-18")
 
     compose.onNodeWithContentDescription("Remove 2:17 PM").performClick()
-    compose.onNodeWithTag("sunlight-time-14-17").assertDoesNotExist()
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag("sunlight-time-14-17").fetchSemanticsNodes().isEmpty()
+    }
 
     compose.activityRule.scenario.recreate()
     compose.onNodeWithTag("tab-Alarms").performClick()
-    compose.waitUntil(5_000) {
-      compose.onAllNodesWithTag("sunlight-time-14-18").fetchSemanticsNodes().isNotEmpty()
-    }
+    waitForTime("sunlight-time-14-18")
     compose.onNodeWithTag("sunlight-time-14-17").assertDoesNotExist()
+  }
+
+  private fun waitForTime(tag: String) {
+    compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
   }
 
   private fun openAddPicker() {

@@ -14,17 +14,17 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 - Home displays a labeled streak count and a flame beneath the subtitle.
   The flame uses the original colors of the highest milestone reached at 0, 1,
   7, 30, or 100 days.
-- One morning panel groups the next upcoming Sunlight Time and sunlight duration.
-  Home shows only that next occurrence. Its Add Sunlight Time action opens Alarms,
-  where all unique daily times appear chronologically and can be added, edited, or
-  removed with an accessible red trash action.
+- One morning panel shows the weekday and time of the next Sunlight Time above
+  the sunlight duration. Its Add Sunlight Time action opens Alarms, where each
+  row shows a clock time and its repeat days. The native picker lets users
+  choose specific weekdays or Every day. The trash action removes the whole row.
 - Keep the primary routine action directly below that panel. Show status inside
   the panel and a large time-remaining display only while the timer runs.
 - Use “Sunlight Time,” “sunlight duration,” and “morning routine,” rather than
   “Focus.”
 - Duration uses a native NumberPicker with 1–120 minutes, Save, and Cancel.
-- Save times to local DataStore and migrate the previous single wake-up time into
-  the daily schedule. Freeze edits while active.
+- Save the weekly schedule to local DataStore. Migrate previously saved times
+  to repeat every day. Freeze edits while active.
 - The normal routine waits until the next Sunlight Time before requesting camera
   permission or opening the camera. Each later time clears an active countdown or
   partial reading and starts a fresh check. If permission is denied, keep an Allow camera action.
@@ -36,15 +36,9 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
   overall camera frame is required.
   Home shows when the surrounding light or the camera scene is too dim.
   Camera frames stay in memory. The app does not save or transmit images.
-- Debug builds show a secondary “Debug: simulate sunlight” action. This starts
-  a marked test immediately without camera access or changing the saved schedule.
-  Simulated readings exercise the same three-second check as the camera.
-  Release builds do not expose the action, and the handler rejects it too.
-- During an active debug run, show a native Time speed slider from 1×–100×.
-  Apply every drag update immediately, with an accessible current-speed label.
-  A monotonic simulated clock preserves elapsed progress when speed changes;
-  light detection, countdown display, and completion share that clock. Reset to
-  1× on each new run. Normal routines keep real-time behavior.
+- Debug and release builds show the same morning routine controls. Unit tests
+  use simulated readings and time to exercise the three-second light check and
+  countdown transitions.
 - During a normal active routine, request the user-managed draw-over-other-apps
   permission and show a semi-transparent red/amber overlay through a foreground
   service only while Sunlight is in the background. Returning to Sunlight removes
@@ -54,14 +48,13 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 - At the start of a normal routine, ask the user whether to open Android's Night
   Display settings. The app cannot enable or configure this system setting itself;
   users may enable it and choose its intensity there.
-- Retain bottom navigation outside scrolling content: Home, Blocked apps, Alarms,
-  Settings. Settings stays farthest right. Blocked apps provides nightly-lock
-  controls, Alarms manages the daily schedule, and Settings remains a title-only
-  placeholder. Each icon has a text label and tab selection semantics.
+- Keep the Home, Blocked apps, and Alarms tabs outside the scrolling content.
+  Blocked apps provides nightly-lock controls, and Alarms manages the weekly
+  schedule. Each icon has a text label and tab selection semantics.
 - Blocked apps shows the lock status (live region), a setup row when the
   "Sunlight app lock" accessibility service is off (with links to Accessibility
   settings and App info), a "Lock apps nightly" switch, a lock time edited with
-  the same native TimePicker dialog as wake-up time (default 10:00 PM), and a
+  a native time spinner (default 10:00 PM), and a
   checkbox list of launchable apps with labels and icons. A Select all button
   beside the list heading selects every listed app and becomes Clear all once
   every app is selected. Sunlight, the phone
@@ -93,13 +86,13 @@ and permission choices. App blocking follows ADR-003; no alarm is implemented.
 
 ## Remaining preview limitations
 
-The foreground prototype waits for each selected daily time, checks brightness,
+The foreground prototype waits for each scheduled time, checks brightness,
 stops the camera, then runs the chosen timer. A later scheduled time resets that
 timer and requires a new check. Bright artificial light can pass the check. No
 alarm rings and sunlight is not checked continuously
 between scheduled times. The UI describes this as a preview. See
 [ADR-002](decisions/ADR-002-routine-light-input.md) for shared light-input behavior
-and [ADR-003](decisions/ADR-003-daily-sunlight-times.md) for daily scheduling.
+and [ADR-004](decisions/ADR-004-weekly-sunlight-times.md) for weekly scheduling.
 An active routine survives rotation and process recreation; a partially detected
 light check restarts. [ADR-003](decisions/ADR-003-routine-state-ownership.md) records
 that `SunlightViewModel` owns this state and the Activity only hosts the UI.
@@ -115,7 +108,7 @@ uninstalling, split-screen, or picture-in-picture can bypass it.
 
 Run `./gradlew --no-daemon verify` for logic, compilation, and static checks;
 `./gradlew --no-daemon :app:connectedDebugAndroidTest` for picker persistence,
-navigation, custom duration, debug input, waiting behavior, hold-to-exit, and the
+navigation, custom duration, waiting behavior, hold-to-exit, and the
 Blocked apps page and block screen (checkboxes, setup row, frozen edits,
 emergency countdown). Actual blocking of another app needs a device or emulator
 with the accessibility service enabled.

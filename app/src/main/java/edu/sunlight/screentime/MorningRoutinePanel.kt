@@ -33,7 +33,6 @@ internal fun MorningRoutinePanel(
     onManageTimes: () -> Unit,
     onAddTime: () -> Unit,
     onChooseDuration: () -> Unit,
-    onDebugSpeedChange: (Int) -> Unit,
 ) {
   val active = state.phase.isActive()
   val text = if (active) SunlightPalette.nightAccent else SunlightPalette.primaryText
@@ -47,10 +46,7 @@ internal fun MorningRoutinePanel(
           .padding(24.dp),
       verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
-    RoutineLabel(if (state.debugMode) "DEBUG TEST · SIMULATED LIGHT" else "YOUR MORNING", secondary)
-    if (state.debugMode && state.debugAvailable && active) {
-      DebugSpeedControl(state.debugSpeed, onDebugSpeedChange)
-    }
+    RoutineLabel("YOUR MORNING", secondary)
     RoutineSetting(
         "Next Sunlight Time",
         state.nextSunlightTime?.let(::displayTime) ?: "Set time",
@@ -58,6 +54,7 @@ internal fun MorningRoutinePanel(
         !active,
         onManageTimes,
         text,
+        detail = state.nextSunlightDay?.let(::displayDay),
     )
     if (!active) {
       RoutineAction("Add Sunlight Time", onAddTime, filled = false)
@@ -78,8 +75,16 @@ internal fun MorningRoutinePanel(
 @Suppress("FunctionNaming")
 @Composable
 private fun RoutineStatus(state: SunlightScreenState, text: Color, secondary: Color) {
-  val active = state.phase.isActive()
-  if (state.phase == FocusPhase.FINAL_COUNTDOWN) {
+  val phase = state.phase
+  val title =
+      when (phase) {
+        FocusPhase.WAITING -> "Waiting for the next Sunlight Time."
+        FocusPhase.SEEKING_SUNLIGHT -> "Find the morning light."
+        FocusPhase.COMPLETE -> "Morning routine complete."
+        FocusPhase.SETUP,
+        FocusPhase.FINAL_COUNTDOWN -> null
+      }
+  if (phase == FocusPhase.FINAL_COUNTDOWN) {
     BasicText(
         remainingCountdown(state.displayNow, state.countdownEndsAt),
         maxLines = 1,
@@ -88,9 +93,9 @@ private fun RoutineStatus(state: SunlightScreenState, text: Color, secondary: Co
         modifier = Modifier.testTag("routine-timer"),
     )
     RoutineLabel("Time remaining", secondary)
-  } else if (active || state.phase == FocusPhase.COMPLETE) {
+  } else if (title != null) {
     BasicText(
-        state.phase.title,
+        title,
         style = TextStyle(color = text, fontSize = 22.sp, fontWeight = FontWeight.Medium),
     )
   }
@@ -102,8 +107,18 @@ private fun RoutineStatus(state: SunlightScreenState, text: Color, secondary: Co
     )
   }
   RoutineLabel(
-      if (active) state.phase.guidance
-      else "Camera stays off until the next Sunlight Time. Images are never saved.",
+      when (phase) {
+        FocusPhase.WAITING ->
+            "Keep Sunlight open for this preview. No alarm will ring. " +
+                "Locked apps stay locked until your timer finishes."
+        FocusPhase.SEEKING_SUNLIGHT ->
+            "Keep the front camera uncovered. Bright artificial light may also pass the check."
+        FocusPhase.FINAL_COUNTDOWN ->
+            "Preview: the camera is off during this timer. Repeated sunlight checks are not available yet."
+        FocusPhase.SETUP,
+        FocusPhase.COMPLETE ->
+            "Camera stays off until the next Sunlight Time. Images are never saved."
+      },
       secondary,
   )
 }
@@ -117,6 +132,7 @@ private fun RoutineSetting(
     editable: Boolean,
     onClick: () -> Unit,
     color: Color,
+    detail: String? = null,
 ) {
   Row(
       Modifier.fillMaxWidth()
@@ -133,6 +149,7 @@ private fun RoutineSetting(
           value,
           style = TextStyle(color = color, fontSize = 30.sp, fontWeight = FontWeight.Medium),
       )
+      detail?.let { RoutineLabel(it, color) }
     }
     if (editable) {
       BasicText(

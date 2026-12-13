@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. Supersedes ADR-002's single wake-up-time scheduling decision.
+Superseded by [ADR-004](ADR-004-weekly-sunlight-times.md). This decision
+superseded ADR-002's single wake-up-time scheduling decision.
 
 ## Date
 

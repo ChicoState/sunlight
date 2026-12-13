@@ -35,18 +35,19 @@ internal class AppLockRepository(
   suspend fun current(): AppLockSettings = settings.first()
 
   suspend fun setEnabled(enabled: Boolean, now: Instant): Boolean =
-      editUnlessLocked(now) { it[Keys.enabled] = enabled }
+      editUnlessLocked(now) { preferences, _ -> preferences[Keys.enabled] = enabled }
 
   suspend fun setLockTime(time: LocalTime, now: Instant): Boolean =
-      editUnlessLocked(now) {
-        it[Keys.hour] = time.hour
-        it[Keys.minute] = time.minute
+      editUnlessLocked(now) { preferences, _ ->
+        preferences[Keys.hour] = time.hour
+        preferences[Keys.minute] = time.minute
       }
 
-  /** Callers sanitize against installed apps; malformed names are dropped here as well. */
-  suspend fun setPackages(packages: Set<String>, now: Instant): Boolean =
-      editUnlessLocked(now) {
-        it[Keys.packages] = packages.filter(AppSelection::isValidPackageName).toSet()
+  /** Applies edits to the persisted selection so queued actions can't overwrite each other. */
+  suspend fun updatePackages(now: Instant, update: (Set<String>) -> Set<String>): Boolean =
+      editUnlessLocked(now) { preferences, settings ->
+        preferences[Keys.packages] =
+            update(settings.packages).filter(AppSelection::isValidPackageName).toSet()
       }
 
   /** Called only when a real (non-simulated) morning routine reaches COMPLETE. */
@@ -70,12 +71,13 @@ internal class AppLockRepository(
 
   private suspend fun editUnlessLocked(
       now: Instant,
-      change: (MutablePreferences) -> Unit,
+      change: (MutablePreferences, AppLockSettings) -> Unit,
   ): Boolean {
     var saved = false
     store.edit { preferences ->
-      if (AppLockPolicy.canEdit(settingsFrom(preferences), now, zone())) {
-        change(preferences)
+      val settings = settingsFrom(preferences)
+      if (AppLockPolicy.canEdit(settings, now, zone())) {
+        change(preferences, settings)
         preferences[Keys.armedAt] = now.toEpochMilli()
         saved = true
       }

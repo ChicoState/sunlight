@@ -88,8 +88,9 @@ internal class SunlightCamera(
   }
 
   private fun listenForAmbientLight(onReading: (Float) -> Unit): Boolean {
-    val manager = sensors ?: return false
-    val sensor = manager.getDefaultSensor(Sensor.TYPE_LIGHT) ?: return false
+    val manager = sensors
+    val sensor = manager?.getDefaultSensor(Sensor.TYPE_LIGHT)
+    if (manager == null || sensor == null) return false
     val listener =
         object : SensorEventListener {
           override fun onSensorChanged(event: SensorEvent) {

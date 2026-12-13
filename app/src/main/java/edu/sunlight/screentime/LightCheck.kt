@@ -13,7 +13,7 @@ internal enum class LightCheck(val status: String) {
   WAITING_FOR_AMBIENT("Measuring the light around you…"),
   AMBIENT_DIM("The light around you is too dim. Try stepping outside."),
   CAMERA_DIM("Too dim. Try aiming the front camera toward a brighter area."),
-  BRIGHT("Bright enough. Hold steady for 3 seconds."),
+  BRIGHT("Bright enough. Hold steady for $REQUIRED_BRIGHT_SECONDS seconds."),
 }
 
 internal fun ambientLightAt(lux: Float): AmbientLight =
