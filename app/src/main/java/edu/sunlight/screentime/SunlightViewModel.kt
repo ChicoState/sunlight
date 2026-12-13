@@ -60,6 +60,10 @@ internal class SunlightViewModel(
   val state: StateFlow<SunlightScreenState> = mutableState.asStateFlow()
 
   init {
+    if (!debugAvailable && session?.isDebug == true) {
+      session = null
+      status = ""
+    }
     update {}
     viewModelScope.launch { settings.settings.collect { update { routineSettings = it } } }
     viewModelScope.launch { streaks.streak.collect { update { savedStreak = it } } }
@@ -221,7 +225,6 @@ internal class SunlightViewModel(
             displayNow = now,
             countdownEndsAt = current?.routine?.countdownEndsAt,
             sunlightMinutes = routineSettings.sunlightMinutes,
-            debugAvailable = debugAvailable,
             debugMode = debugMode,
             cameraPermissionNeeded = current?.cameraPermissionNeeded ?: false,
             debugSpeed = current?.debugSpeed ?: REAL_TIME_SPEED,
@@ -238,7 +241,7 @@ internal class SunlightViewModel(
   }
 
   companion object {
-    fun factory(context: Context, debugAvailable: Boolean): ViewModelProvider.Factory {
+    fun factory(context: Context): ViewModelProvider.Factory {
       val appContext = context.applicationContext
       return viewModelFactory {
         initializer {
@@ -246,7 +249,7 @@ internal class SunlightViewModel(
               savedState = createSavedStateHandle(),
               settings = SettingsRepository(appContext.focusDataStore),
               streaks = StreakRepository(appContext.focusDataStore),
-              debugAvailable = debugAvailable,
+              debugAvailable = false,
               wallClock = { Instant.now() },
               elapsedNanos = SystemClock::elapsedRealtimeNanos,
               scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),

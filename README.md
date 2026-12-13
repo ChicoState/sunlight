@@ -46,18 +46,9 @@ bright light starts the timer and stops the camera. Each later saved time clears
 any timer or partial light reading and requires sunlight again. Bright artificial
 light can also satisfy this heuristic. No alarm will ring.
 
-Debug builds also show **Debug: simulate sunlight**. It starts an immediate,
-clearly marked test without changing the saved schedule or requesting camera
-permission. Simulated brightness readings pass through the same sustained-light
-detector and timer transition as real camera frames. Use a one-minute duration to
-try the whole countdown, completion, and hold-to-exit flow. The test button and
-its handler are disabled in non-debuggable builds.
-
-During an active debug test, the **Time speed** slider adjusts simulated time from 1×–100×. Changes apply while dragging, preserving elapsed progress and affecting both light detection and the countdown. Each new test starts at 1×; normal routines always use real time. At 100×, a 15-minute countdown takes about nine real seconds.
-
 The bottom navigation includes Home, Blocked apps, and Alarms. Blocked apps configures the nightly accessibility-service lock. Alarms manages the weekly Sunlight Times.
 
-On **Blocked apps**, turn on the **Sunlight app lock** accessibility service using the setup row (on Android 13+ a sideloaded APK may first need App info › ⋮ › **Allow restricted settings**). Then choose apps (or use **Select all**), a lock time (default 10:00 PM), and switch on **Lock apps nightly**. From the lock time, opening a selected app sends it to the home screen and shows a Sunlight block screen until a real morning routine's timer finishes. Ending the routine early, the debug simulation, or the app being killed mid-countdown does not unlock apps. Settings are frozen while locked; a long-press emergency unlock with a 10-second countdown unlocks until the next lock time and is recorded as an emergency. Sunlight, the phone app, Settings, and the home screen are never locked. Edits take effect from the next lock time. The lock is stored locally and rescheduled after reboot or time changes. It is not a device lock: disabling the service or uninstalling bypasses it. See [ADR-003](docs/decisions/ADR-003-nightly-app-lock.md). Navigation stays visible and the hold-to-exit control remains accessible on every page during an active preview. The preview retains a black background, red text, and dimmed display. See [UI design notes](docs/ui-design.md) for the intended flow, current limitations, and UI test command.
+On **Blocked apps**, turn on the **Sunlight app lock** accessibility service using the setup row (on Android 13+ a sideloaded APK may first need App info › ⋮ › **Allow restricted settings**). Then choose apps (or use **Select all**), a lock time (default 10:00 PM), and switch on **Lock apps nightly**. From the lock time, opening a selected app sends it to the home screen and shows a Sunlight block screen until the morning routine's timer finishes. The selected apps stay locked if the routine ends early or Android stops Sunlight mid-countdown. Settings are frozen while locked; a long-press emergency unlock with a 10-second countdown unlocks until the next lock time and is recorded as an emergency. Sunlight, the phone app, Settings, and the home screen are never locked. Edits take effect from the next lock time. The lock is stored locally and rescheduled after reboot or time changes. It is not a device lock: disabling the service or uninstalling bypasses it. See [ADR-003](docs/decisions/ADR-003-nightly-app-lock.md). Navigation stays visible and the hold-to-exit control remains accessible on every page during an active preview. The preview retains a black background, red text, and dimmed display. See [UI design notes](docs/ui-design.md) for the intended flow, current limitations, and UI test command.
 
 ## GitHub release setup
 

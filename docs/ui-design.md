@@ -36,15 +36,9 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
   overall camera frame is required.
   Home shows when the surrounding light or the camera scene is too dim.
   Camera frames stay in memory. The app does not save or transmit images.
-- Debug builds show a secondary “Debug: simulate sunlight” action. This starts
-  a marked test immediately without camera access or changing the saved schedule.
-  Simulated readings exercise the same three-second check as the camera.
-  Release builds do not expose the action, and the handler rejects it too.
-- During an active debug run, show a native Time speed slider from 1×–100×.
-  Apply every drag update immediately, with an accessible current-speed label.
-  A monotonic simulated clock preserves elapsed progress when speed changes;
-  light detection, countdown display, and completion share that clock. Reset to
-  1× on each new run. Normal routines keep real-time behavior.
+- Debug and release builds show the same morning routine controls. Unit tests
+  use simulated readings and time to exercise the three-second light check and
+  countdown transitions.
 - During a normal active routine, request the user-managed draw-over-other-apps
   permission and show a semi-transparent red/amber overlay through a foreground
   service only while Sunlight is in the background. Returning to Sunlight removes
@@ -114,7 +108,7 @@ uninstalling, split-screen, or picture-in-picture can bypass it.
 
 Run `./gradlew --no-daemon verify` for logic, compilation, and static checks;
 `./gradlew --no-daemon :app:connectedDebugAndroidTest` for picker persistence,
-navigation, custom duration, debug input, waiting behavior, hold-to-exit, and the
+navigation, custom duration, waiting behavior, hold-to-exit, and the
 Blocked apps page and block screen (checkboxes, setup row, frozen edits,
 emergency countdown). Actual blocking of another app needs a device or emulator
 with the accessibility service enabled.

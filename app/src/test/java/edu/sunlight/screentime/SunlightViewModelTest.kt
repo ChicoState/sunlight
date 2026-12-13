@@ -284,6 +284,19 @@ class SunlightViewModelTest {
   }
 
   @Test
+  fun `saved debug session is discarded when debugging is unavailable`() {
+    val handle = SavedStateHandle()
+    val store = FakePreferencesDataStore(settings())
+    viewModel(handle, store).startRoutine(debug = true)
+
+    val restored = viewModel(handle, store, debugAvailable = false).state.value
+    assertEquals(FocusPhase.SETUP, restored.phase)
+    assertFalse(restored.debugMode)
+    assertEquals("", restored.statusMessage)
+    assertEquals(FocusPhase.SETUP, viewModel(handle, store).state.value.phase)
+  }
+
+  @Test
   fun `debug readings come from the simulator and ignore the camera`() {
     val model = viewModel()
     model.startRoutine(debug = true)

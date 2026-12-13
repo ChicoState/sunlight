@@ -19,7 +19,6 @@ internal data class SunlightScreenState(
     val displayNow: Instant,
     val countdownEndsAt: Instant?,
     val sunlightMinutes: Int = DEFAULT_SUNLIGHT_MINUTES,
-    val debugAvailable: Boolean = false,
     val debugMode: Boolean = false,
     val cameraPermissionNeeded: Boolean = false,
     val debugSpeed: Int = REAL_TIME_SPEED,

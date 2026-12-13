@@ -141,8 +141,7 @@ internal fun BlockedAppsPage(
       }
       item {
         RoutineLabel(
-            "Sunlight, the phone app, Settings, and your home screen are never locked. " +
-                "Debug sunlight tests do not unlock apps.",
+            "Sunlight, the phone app, Settings, and your home screen are never locked.",
             secondary,
         )
       }

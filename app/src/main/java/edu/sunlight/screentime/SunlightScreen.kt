@@ -51,9 +51,7 @@ internal fun SunlightScreen(
     onBeginFocus: () -> Unit,
     onEndSession: () -> Unit,
     onChooseDuration: () -> Unit = {},
-    onDebugSunlight: () -> Unit = {},
     onEnableCamera: () -> Unit = {},
-    onDebugSpeedChange: (Int) -> Unit = {},
     onEditSunlightTime: (SunlightTime) -> Unit = {},
     onRemoveSunlightTime: (LocalTime) -> Unit = {},
     blockedAppsPage: (@Composable (night: Boolean) -> Unit)? = null,
@@ -101,10 +99,9 @@ internal fun SunlightScreen(
                     onAddSunlightTime()
                   },
                   onChooseDuration = onChooseDuration,
-                  onDebugSpeedChange = onDebugSpeedChange,
               )
               if (!active) {
-                HomeActions(state, onBeginFocus, onDebugSunlight)
+                HomeActions(state, onBeginFocus)
               }
               if (state.cameraPermissionNeeded && !state.debugMode) {
                 RoutineAction("Allow camera", onEnableCamera, filled = false, accent = accent)
@@ -143,7 +140,7 @@ private fun PlaceholderPage(page: SunlightPage, accent: Color) {
 
 @Suppress("FunctionNaming")
 @Composable
-private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit, onDebug: () -> Unit) {
+private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit) {
   RoutineAction(
       if (state.phase == FocusPhase.COMPLETE) "Try morning routine again"
       else "Try morning routine",
@@ -153,13 +150,6 @@ private fun HomeActions(state: SunlightScreenState, onBegin: () -> Unit, onDebug
       "Preview: no alarm rings. One light check starts your timer; selected apps unlock when it finishes.",
       SunlightPalette.secondaryText,
   )
-  if (state.debugAvailable) {
-    RoutineAction("Debug: simulate sunlight", onDebug, filled = false)
-    RoutineLabel(
-        "Starts a test now using simulated camera brightness. Your saved schedule stays the same.",
-        SunlightPalette.secondaryText,
-    )
-  }
 }
 
 @Suppress("FunctionNaming")

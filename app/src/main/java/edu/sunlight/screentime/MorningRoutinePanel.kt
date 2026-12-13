@@ -33,7 +33,6 @@ internal fun MorningRoutinePanel(
     onManageTimes: () -> Unit,
     onAddTime: () -> Unit,
     onChooseDuration: () -> Unit,
-    onDebugSpeedChange: (Int) -> Unit,
 ) {
   val active = state.phase.isActive()
   val text = if (active) SunlightPalette.nightAccent else SunlightPalette.primaryText
@@ -47,10 +46,7 @@ internal fun MorningRoutinePanel(
           .padding(24.dp),
       verticalArrangement = Arrangement.spacedBy(20.dp),
   ) {
-    RoutineLabel(if (state.debugMode) "DEBUG TEST · SIMULATED LIGHT" else "YOUR MORNING", secondary)
-    if (state.debugMode && state.debugAvailable && active) {
-      DebugSpeedControl(state.debugSpeed, onDebugSpeedChange)
-    }
+    RoutineLabel("YOUR MORNING", secondary)
     RoutineSetting(
         "Next Sunlight Time",
         state.nextSunlightTime?.let(::displayTime) ?: "Set time",

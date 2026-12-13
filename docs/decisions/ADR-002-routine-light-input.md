@@ -3,6 +3,8 @@
 ## Status
 
 Accepted. Supersedes the fixed-duration and permission-timing parts of ADR-001.
+The simulation button and speed slider were later removed from the app UI.
+Unit tests still exercise the shared detector with simulated light and time.
 
 ## Context
 

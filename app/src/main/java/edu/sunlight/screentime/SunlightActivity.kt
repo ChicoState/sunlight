@@ -3,7 +3,6 @@ package edu.sunlight.screentime
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -28,12 +27,7 @@ import kotlinx.coroutines.launch
  */
 @Suppress("TooManyFunctions")
 class SunlightActivity : ComponentActivity() {
-  private val debugAvailable: Boolean
-    get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-  private val viewModel: SunlightViewModel by viewModels {
-    SunlightViewModel.factory(this, debugAvailable)
-  }
+  private val viewModel: SunlightViewModel by viewModels { SunlightViewModel.factory(this) }
 
   private var cameraRunning = false
   private val sunlightCamera =
@@ -70,13 +64,11 @@ class SunlightActivity : ComponentActivity() {
               )
             }
           },
-          onDebugSunlight = { viewModel.startRoutine(debug = true) },
           onEnableCamera = {
             if (viewModel.state.value.needsCamera) {
               cameraPermission.launch(Manifest.permission.CAMERA)
             }
           },
-          onDebugSpeedChange = viewModel::changeDebugSpeed,
           onEditSunlightTime = { chooseSunlightTime(it) },
           onRemoveSunlightTime = { viewModel.changeSunlightTime(it, null) },
           blockedAppsPage = { night -> BlockedAppsRoute(night) },

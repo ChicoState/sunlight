@@ -226,28 +226,6 @@ class SunlightScreenTest {
     compose.runOnIdle { assertEquals(1, edits) }
   }
 
-  @Test
-  fun debugActionIsExplicitAndAbsentFromReleaseUi() {
-    compose.setContent { SunlightScreen(screenState(FocusPhase.SETUP), {}, {}, {}) }
-    compose.onNodeWithText("Debug: simulate sunlight").assertDoesNotExist()
-  }
-
-  @Test
-  fun debugButtonStartsTheInjectedLightTest() {
-    var tests = 0
-    compose.setContent {
-      SunlightScreen(
-          screenState(FocusPhase.SETUP).copy(debugAvailable = true),
-          {},
-          {},
-          {},
-          onDebugSunlight = { tests++ },
-      )
-    }
-    compose.onNodeWithText("Debug: simulate sunlight").performScrollTo().performClick()
-    compose.runOnIdle { assertEquals(1, tests) }
-  }
-
   private fun screenState(phase: FocusPhase): SunlightScreenState {
     val now = Instant.parse("2026-10-21T06:00:00Z")
     return SunlightScreenState(
