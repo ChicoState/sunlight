@@ -79,8 +79,16 @@ internal fun MorningRoutinePanel(
 @Suppress("FunctionNaming")
 @Composable
 private fun RoutineStatus(state: SunlightScreenState, text: Color, secondary: Color) {
-  val active = state.phase.isActive()
-  if (state.phase == FocusPhase.FINAL_COUNTDOWN) {
+  val phase = state.phase
+  val title =
+      when (phase) {
+        FocusPhase.WAITING -> "Waiting for the next Sunlight Time."
+        FocusPhase.SEEKING_SUNLIGHT -> "Find the morning light."
+        FocusPhase.COMPLETE -> "Morning routine complete."
+        FocusPhase.SETUP,
+        FocusPhase.FINAL_COUNTDOWN -> null
+      }
+  if (phase == FocusPhase.FINAL_COUNTDOWN) {
     BasicText(
         remainingCountdown(state.displayNow, state.countdownEndsAt),
         maxLines = 1,
@@ -89,9 +97,9 @@ private fun RoutineStatus(state: SunlightScreenState, text: Color, secondary: Co
         modifier = Modifier.testTag("routine-timer"),
     )
     RoutineLabel("Time remaining", secondary)
-  } else if (active || state.phase == FocusPhase.COMPLETE) {
+  } else if (title != null) {
     BasicText(
-        state.phase.title,
+        title,
         style = TextStyle(color = text, fontSize = 22.sp, fontWeight = FontWeight.Medium),
     )
   }
@@ -103,8 +111,18 @@ private fun RoutineStatus(state: SunlightScreenState, text: Color, secondary: Co
     )
   }
   RoutineLabel(
-      if (active) state.phase.guidance
-      else "Camera stays off until the next Sunlight Time. Images are never saved.",
+      when (phase) {
+        FocusPhase.WAITING ->
+            "Keep Sunlight open for this preview. No alarm will ring. " +
+                "Locked apps stay locked until your timer finishes."
+        FocusPhase.SEEKING_SUNLIGHT ->
+            "Keep the front camera uncovered. Bright artificial light may also pass the check."
+        FocusPhase.FINAL_COUNTDOWN ->
+            "Preview: the camera is off during this timer. Repeated sunlight checks are not available yet."
+        FocusPhase.SETUP,
+        FocusPhase.COMPLETE ->
+            "Camera stays off until the next Sunlight Time. Images are never saved."
+      },
       secondary,
   )
 }

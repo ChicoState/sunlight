@@ -45,9 +45,9 @@ class SessionPlannerTest {
   fun `chooses tomorrow when the release time has passed`() {
     val zone = ZoneId.of("UTC")
     val result =
-        SessionPlanner.nextRelease(
+        SessionPlanner.nextSunlightTime(
             Instant.parse("2026-10-07T18:00:00Z"),
-            listOf(LocalTime.of(7, 0), LocalTime.of(13, 30)),
+            listOf(SunlightTime(LocalTime.of(7, 0)), SunlightTime(LocalTime.of(13, 30))),
             zone,
         )
 
@@ -58,9 +58,13 @@ class SessionPlannerTest {
   fun `chooses the next of several remaining times today`() {
     val zone = ZoneId.of("UTC")
     val result =
-        SessionPlanner.nextRelease(
+        SessionPlanner.nextSunlightTime(
             Instant.parse("2026-10-07T08:00:00Z"),
-            listOf(LocalTime.of(18, 0), LocalTime.of(7, 0), LocalTime.of(13, 30)),
+            listOf(
+                SunlightTime(LocalTime.of(18, 0)),
+                SunlightTime(LocalTime.of(7, 0)),
+                SunlightTime(LocalTime.of(13, 30)),
+            ),
             zone,
         )
 
@@ -70,9 +74,9 @@ class SessionPlannerTest {
   @Test
   fun `a release exactly at the current time is skipped for the next slot`() {
     val result =
-        SessionPlanner.nextRelease(
+        SessionPlanner.nextSunlightTime(
             Instant.parse("2026-10-07T07:00:00Z"),
-            listOf(LocalTime.of(7, 0), LocalTime.of(13, 30)),
+            listOf(SunlightTime(LocalTime.of(7, 0)), SunlightTime(LocalTime.of(13, 30))),
             ZoneId.of("UTC"),
         )
 
@@ -82,9 +86,9 @@ class SessionPlannerTest {
   @Test
   fun `tomorrow's release uses the local clock after a daylight saving transition`() {
     val result =
-        SessionPlanner.nextRelease(
+        SessionPlanner.nextSunlightTime(
             Instant.parse("2026-03-08T04:00:00Z"),
-            listOf(LocalTime.of(7, 0)),
+            listOf(SunlightTime(LocalTime.of(7, 0))),
             ZoneId.of("America/Los_Angeles"),
         )
 
@@ -94,7 +98,7 @@ class SessionPlannerTest {
   @Test
   fun `returns null when no sunlight times exist`() {
     val result =
-        SessionPlanner.nextRelease(
+        SessionPlanner.nextSunlightTime(
             Instant.parse("2026-10-07T08:00:00Z"),
             emptyList(),
             ZoneId.of("UTC"),

@@ -56,8 +56,12 @@ internal object AppLockPolicy {
     }
   }
 
-  fun nextLockAt(now: Instant, lockTime: LocalTime, zone: ZoneId): Instant =
-      requireNotNull(SessionPlanner.nextRelease(now, listOf(lockTime), zone))
+  fun nextLockAt(now: Instant, lockTime: LocalTime, zone: ZoneId): Instant {
+    val today = now.atZone(zone).toLocalDate()
+    val candidate = today.atTime(lockTime).atZone(zone).toInstant()
+    return if (candidate.isAfter(now)) candidate
+    else today.plusDays(1).atTime(lockTime).atZone(zone).toInstant()
+  }
 
   fun status(settings: AppLockSettings, now: Instant, zone: ZoneId): AppLockStatus {
     val armedAt = settings.armedAt

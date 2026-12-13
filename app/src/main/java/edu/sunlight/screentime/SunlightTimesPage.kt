@@ -67,43 +67,49 @@ internal fun SunlightTimesPage(
       BasicText("No Sunlight Times yet.", style = TextStyle(color = text, fontSize = 18.sp))
     } else {
       state.sunlightTimes.forEach { entry ->
-        val (time, days) = entry
-        Row(
-            Modifier.fillMaxWidth()
-                .testTag("sunlight-time-${time.hour}-${time.minute}")
-                .then(
-                    if (active) Modifier
-                    else Modifier.clickable(role = Role.Button) { onEditTime(entry) }
-                )
-                .heightIn(min = 64.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RoutineLabel(
-                if (days == EVERY_DAY) "Every day"
-                else
-                    days.sorted().joinToString(", ") {
-                      it.getDisplayName(DayTextStyle.SHORT, Locale.getDefault())
-                    },
-                secondary,
-            )
-            BasicText(
-                displayTime(time),
-                style = TextStyle(color = text, fontSize = 30.sp, fontWeight = FontWeight.Medium),
-            )
-          }
-          if (!active) {
-            BasicText(
-                "Edit",
-                style = TextStyle(color = accent, fontSize = 14.sp),
-            )
-            RemoveTimeAction(time) { onRemoveTime(time) }
-          }
-        }
+        SunlightTimeRow(entry, active, { onEditTime(entry) }, { onRemoveTime(entry.time) })
       }
     }
     if (!active) RoutineAction("Add Sunlight Time", onAddTime)
+  }
+}
+
+@Suppress("FunctionNaming")
+@Composable
+private fun SunlightTimeRow(
+    entry: SunlightTime,
+    active: Boolean,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+  val (time, days) = entry
+  val text = if (active) SunlightPalette.nightAccent else SunlightPalette.primaryText
+  val secondary = if (active) SunlightPalette.nightSecondary else SunlightPalette.secondaryText
+  val repeatLabel =
+      if (days == EVERY_DAY) "Every day"
+      else
+          days.sorted().joinToString(", ") {
+            it.getDisplayName(DayTextStyle.SHORT, Locale.getDefault())
+          }
+  Row(
+      Modifier.fillMaxWidth()
+          .testTag("sunlight-time-${time.hour}-${time.minute}")
+          .then(if (active) Modifier else Modifier.clickable(role = Role.Button, onClick = onEdit))
+          .heightIn(min = 64.dp),
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      RoutineLabel(repeatLabel, secondary)
+      BasicText(
+          displayTime(time),
+          style = TextStyle(color = text, fontSize = 30.sp, fontWeight = FontWeight.Medium),
+      )
+    }
+    if (!active) {
+      BasicText("Edit", style = TextStyle(color = SunlightPalette.sunlightAccent, fontSize = 14.sp))
+      RemoveTimeAction(time, onRemove)
+    }
   }
 }
 

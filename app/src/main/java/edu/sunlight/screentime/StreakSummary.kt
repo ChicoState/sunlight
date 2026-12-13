@@ -23,6 +23,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private const val WEEK_STREAK_DAYS = 7
+private const val MONTH_STREAK_DAYS = 30
+private const val HUNDRED_DAY_STREAK_DAYS = 100
+
 /** Current morning-routine streak shown in the Home header. */
 @Composable
 @Suppress("FunctionNaming")
@@ -31,9 +35,9 @@ internal fun StreakSummary(currentStreak: Int, accent: Color, labelColor: Color)
   val label = stringResource(R.string.streak_label)
   val icon =
       when {
-        currentStreak >= 100 -> R.drawable.streak_100_purple
-        currentStreak >= 30 -> R.drawable.streak_30_blue
-        currentStreak >= 7 -> R.drawable.streak_7_red
+        currentStreak >= HUNDRED_DAY_STREAK_DAYS -> R.drawable.streak_100_purple
+        currentStreak >= MONTH_STREAK_DAYS -> R.drawable.streak_30_blue
+        currentStreak >= WEEK_STREAK_DAYS -> R.drawable.streak_7_red
         currentStreak >= 1 -> R.drawable.streak_1_orange
         else -> R.drawable.streak_0_gray
       }

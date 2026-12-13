@@ -30,14 +30,18 @@ import androidx.compose.ui.unit.sp
 
 @Suppress("FunctionNaming")
 @Composable
-internal fun BottomNavigation(selected: String, active: Boolean, onSelect: (String) -> Unit) {
+internal fun BottomNavigation(
+    selected: SunlightPage,
+    active: Boolean,
+    onSelect: (SunlightPage) -> Unit,
+) {
   Row(
       Modifier.fillMaxWidth()
           .background(if (active) SunlightPalette.nightSurface else SunlightPalette.surface)
           .selectableGroup(),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    listOf("Home", "Blocked apps", "Alarms", "Settings").forEach { page ->
+    SunlightPage.entries.forEach { page ->
       val color =
           when {
             active && page == selected -> SunlightPalette.nightAccent
@@ -47,7 +51,7 @@ internal fun BottomNavigation(selected: String, active: Boolean, onSelect: (Stri
           }
       Column(
           Modifier.weight(1f)
-              .testTag("tab-$page")
+              .testTag("tab-${page.label}")
               .selectable(page == selected, role = Role.Tab, onClick = { onSelect(page) })
               .padding(horizontal = 4.dp, vertical = 16.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
@@ -55,7 +59,7 @@ internal fun BottomNavigation(selected: String, active: Boolean, onSelect: (Stri
       ) {
         NavigationIcon(page, color)
         BasicText(
-            page,
+            page.label,
             style = TextStyle(color = color, fontSize = 12.sp, textAlign = TextAlign.Center),
         )
       }
@@ -65,12 +69,12 @@ internal fun BottomNavigation(selected: String, active: Boolean, onSelect: (Stri
 
 @Suppress("FunctionNaming", "MagicNumber")
 @Composable
-private fun NavigationIcon(page: String, color: Color) {
+private fun NavigationIcon(page: SunlightPage, color: Color) {
   Canvas(Modifier.size(24.dp)) {
     scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
       val stroke = Stroke(width = 1.8f)
       when (page) {
-        "Home" -> {
+        SunlightPage.HOME -> {
           val house =
               Path().apply {
                 moveTo(3f, 11f)
@@ -87,18 +91,18 @@ private fun NavigationIcon(page: String, color: Color) {
               }
           drawPath(house, color, style = stroke)
         }
-        "Blocked apps" -> {
+        SunlightPage.BLOCKED_APPS -> {
           drawRect(color, Offset(4f, 4f), Size(16f, 16f), style = stroke)
           drawLine(color, Offset(5f, 19f), Offset(19f, 5f), strokeWidth = 1.8f)
         }
-        "Alarms" -> {
+        SunlightPage.ALARMS -> {
           drawCircle(color, 8f, Offset(12f, 13f), style = stroke)
           drawLine(color, Offset(12f, 13f), Offset(12f, 8f), 1.8f)
           drawLine(color, Offset(12f, 13f), Offset(16f, 15f), 1.8f)
           drawLine(color, Offset(3f, 5f), Offset(7f, 2f), 1.8f)
           drawLine(color, Offset(17f, 2f), Offset(21f, 5f), 1.8f)
         }
-        "Settings" -> {
+        SunlightPage.SETTINGS -> {
           drawCircle(color, 7f, Offset(12f, 12f), style = stroke)
           drawCircle(color, 2.5f, Offset(12f, 12f), style = stroke)
           repeat(8) { tooth ->

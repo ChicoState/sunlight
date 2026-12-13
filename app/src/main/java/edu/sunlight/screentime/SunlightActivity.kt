@@ -8,16 +8,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -82,7 +78,7 @@ class SunlightActivity : ComponentActivity() {
           },
           onDebugSpeedChange = viewModel::changeDebugSpeed,
           onEditSunlightTime = { chooseSunlightTime(it) },
-          onRemoveSunlightTime = viewModel::removeSunlightTime,
+          onRemoveSunlightTime = { viewModel.changeSunlightTime(it, null) },
           blockedAppsPage = { night -> BlockedAppsRoute(night) },
       )
     }
@@ -93,7 +89,7 @@ class SunlightActivity : ComponentActivity() {
           viewModel.state
               .map { it.phase.isActive() }
               .distinctUntilChanged()
-              .collect(::applyFocusDisplay)
+              .collect { applyFocusDisplay(it) }
         }
         launch {
           viewModel.state.collect { state ->
@@ -136,7 +132,7 @@ class SunlightActivity : ComponentActivity() {
     val state = viewModel.state.value
     if (state.phase.isActive()) return
     showSunlightTimePicker(existing, state.nextSunlightTime) { replacement ->
-      viewModel.saveSunlightTime(existing?.time, replacement)
+      viewModel.changeSunlightTime(existing?.time, replacement)
     }
   }
 
@@ -205,7 +201,8 @@ class SunlightActivity : ComponentActivity() {
     AlertDialog.Builder(this)
         .setTitle("Enable Android Night Light?")
         .setMessage(
-            "Night Light is Android's built-in blue-light filter. Open its settings to enable it and choose your preferred intensity."
+            "Night Light is Android's built-in blue-light filter. " +
+                "Open its settings to enable it and choose your preferred intensity."
         )
         .setNegativeButton("Not now") { _, _ -> requestOverlayPermissionIfNeeded() }
         .setPositiveButton("Open settings") { _, _ ->
@@ -214,27 +211,5 @@ class SunlightActivity : ComponentActivity() {
         }
         .setOnCancelListener { requestOverlayPermissionIfNeeded() }
         .show()
-  }
-
-  private fun applyFocusDisplay(active: Boolean) {
-    if (active) enterFocusDisplay() else leaveFocusDisplay()
-  }
-
-  private fun enterFocusDisplay() {
-    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    hideSystemBars()
-  }
-
-  private fun leaveFocusDisplay() {
-    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    WindowCompat.getInsetsController(window, window.decorView)
-        .show(WindowInsetsCompat.Type.systemBars())
-  }
-
-  private fun hideSystemBars() {
-    WindowCompat.getInsetsController(window, window.decorView).apply {
-      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      hide(WindowInsetsCompat.Type.systemBars())
-    }
   }
 }

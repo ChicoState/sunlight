@@ -25,7 +25,8 @@ internal fun DebugSpeedControl(speed: Int, onChange: (Int) -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         factory = { context ->
           SeekBar(context).apply {
-            max = MAX_DEBUG_SPEED - 1
+            min = REAL_TIME_SPEED
+            max = MAX_DEBUG_SPEED
             keyProgressIncrement = 1
             contentDescription = "Debug time speed"
             progressTintList = ColorStateList.valueOf(SunlightPalette.nightAccent.toArgb())
@@ -33,7 +34,7 @@ internal fun DebugSpeedControl(speed: Int, onChange: (Int) -> Unit) {
             setOnSeekBarChangeListener(
                 object : SeekBar.OnSeekBarChangeListener {
                   override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser) currentOnChange(progress + 1)
+                    if (fromUser) currentOnChange(progress)
                   }
 
                   override fun onStartTrackingTouch(bar: SeekBar?) = Unit
@@ -44,10 +45,13 @@ internal fun DebugSpeedControl(speed: Int, onChange: (Int) -> Unit) {
           }
         },
         update = { bar ->
-          if (bar.progress != speed - 1) bar.progress = speed - 1
+          if (bar.progress != speed) bar.progress = speed
           ViewCompat.setStateDescription(bar, "${speed}×")
         },
     )
-    RoutineLabel("1× real time  ·  100× fastest", SunlightPalette.nightSecondary)
+    RoutineLabel(
+        "${REAL_TIME_SPEED}× real time  ·  ${MAX_DEBUG_SPEED}× fastest",
+        SunlightPalette.nightSecondary,
+    )
   }
 }

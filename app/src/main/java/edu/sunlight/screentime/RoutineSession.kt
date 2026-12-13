@@ -29,11 +29,14 @@ internal class RoutineSession(
     get() = debugClock != null
 
   val debugSpeed: Int
-    get() = debugClock?.debugClock?.speed ?: 1
+    get() = debugClock?.debugClock?.speed ?: REAL_TIME_SPEED
 
   /** Only a real routine that is checking for light uses the camera. */
   val needsCamera: Boolean
-    get() = !isDebug && routine.phase == FocusPhase.SEEKING_SUNLIGHT
+    get() = routine.phase.needsCamera(isDebug)
+
+  val pendingSunlightAt: Instant?
+    get() = routine.wakeAt.takeIf { !isDebug && routine.phase == FocusPhase.WAITING }
 
   fun now(): Instant = clock.now()
 
@@ -53,9 +56,10 @@ internal class RoutineSession(
 
   /** Returns false when the speed cannot apply, because this is not an active debug test. */
   fun setDebugSpeed(speed: Int): Boolean {
-    val applies = debugClock != null && routine.phase.isActive() && speed in 1..MAX_DEBUG_SPEED
-    if (applies) debugClock?.setSpeed(speed)
-    return applies
+    val clock = debugClock
+    if (clock == null || !routine.phase.isActive() || speed !in DEBUG_SPEED_RANGE) return false
+    clock.setSpeed(speed)
+    return true
   }
 
   fun saveTo(handle: SavedStateHandle) {
@@ -97,7 +101,7 @@ internal class RoutineSession(
     ): DebugRoutineClock? {
       val anchorTime = handle.get<Instant>(KEY_DEBUG_ANCHOR_TIME)
       val anchorElapsed = handle.get<Long>(KEY_DEBUG_ANCHOR_ELAPSED)
-      val speed = handle.get<Int>(KEY_DEBUG_SPEED)?.takeIf { it in 1..MAX_DEBUG_SPEED }
+      val speed = handle.get<Int>(KEY_DEBUG_SPEED)?.takeIf { it in DEBUG_SPEED_RANGE }
       return if (anchorTime == null || anchorElapsed == null || speed == null) null
       else DebugRoutineClock(DebugClock(anchorTime, anchorElapsed, speed), elapsedNanos)
     }

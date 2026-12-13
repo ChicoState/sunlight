@@ -50,7 +50,7 @@ internal class SunlightViewModel(
     scope: CoroutineScope,
 ) : ViewModel(scope) {
   private var session = RoutineSession.restore(savedState, wallClock, elapsedNanos)
-  private var announcedPhase = session?.routine?.phase
+  private var announcedPhase = session?.routine?.phase ?: FocusPhase.SETUP
   private var status: String = savedState[KEY_STATUS] ?: ""
   private var routineSettings = RoutineSettings()
   private var savedStreak = StreakState()
@@ -131,19 +131,14 @@ internal class SunlightViewModel(
     status = "You exited the morning routine preview early."
   }
 
-  fun saveSunlightTime(existingTime: LocalTime?, replacement: SunlightTime) {
+  fun changeSunlightTime(existingTime: LocalTime?, replacement: SunlightTime?) {
     if (session?.routine?.phase?.isActive() == true) return
+    val message =
+        if (replacement != null) "Sunlight Time saved for ${displayTime(replacement.time)}."
+        else "Removed the ${displayTime(requireNotNull(existingTime))} Sunlight Time."
     viewModelScope.launch {
       settings.changeSunlightTime(existingTime, replacement)
-      update { status = "Sunlight Time saved for ${displayTime(replacement.time)}." }
-    }
-  }
-
-  fun removeSunlightTime(time: LocalTime) {
-    if (session?.routine?.phase?.isActive() == true) return
-    viewModelScope.launch {
-      settings.changeSunlightTime(time, null)
-      update { status = "Removed the ${displayTime(time)} Sunlight Time." }
+      update { status = message }
     }
   }
 
@@ -202,14 +197,11 @@ internal class SunlightViewModel(
   private inline fun update(change: () -> Unit) {
     change()
     val current = session
-    val phase = current?.routine?.phase
-    val completedNormally =
-        current != null &&
-            phase == FocusPhase.COMPLETE &&
-            announcedPhase != FocusPhase.COMPLETE &&
-            !current.isDebug
-    if (current != null && phase != announcedPhase) {
-      phaseNotice(current)?.let { status = it }
+    val phase = current?.routine?.phase ?: FocusPhase.SETUP
+    val phaseChanged = phase != announcedPhase
+    val debugMode = current?.isDebug == true
+    if (phaseChanged) {
+      current?.let(::phaseNotice)?.let { status = it }
     }
     announcedPhase = phase
     if (current == null) RoutineSession.clear(savedState) else current.saveTo(savedState)
@@ -217,23 +209,22 @@ internal class SunlightViewModel(
     val now = current?.now() ?: wallClock.now()
     val zone = ZoneId.systemDefault()
     val nextAt =
-        if (current != null && !current.isDebug && phase == FocusPhase.WAITING)
-            current.routine.wakeAt
-        else SessionPlanner.nextSunlightTime(now, routineSettings.sunlightTimes, zone)
+        current?.pendingSunlightAt
+            ?: SessionPlanner.nextSunlightTime(now, routineSettings.sunlightTimes, zone)
     val next = nextAt?.atZone(zone)
     mutableState.value =
         SunlightScreenState(
             nextSunlightTime = next?.toLocalTime(),
             nextSunlightDay = next?.dayOfWeek,
-            phase = phase ?: FocusPhase.SETUP,
+            phase = phase,
             statusMessage = status,
             displayNow = now,
             countdownEndsAt = current?.routine?.countdownEndsAt,
             sunlightMinutes = routineSettings.sunlightMinutes,
             debugAvailable = debugAvailable,
-            debugMode = current?.isDebug ?: false,
+            debugMode = debugMode,
             cameraPermissionNeeded = current?.cameraPermissionNeeded ?: false,
-            debugSpeed = current?.debugSpeed ?: 1,
+            debugSpeed = current?.debugSpeed ?: REAL_TIME_SPEED,
             streak =
                 savedStreak.copy(
                     currentStreak =
@@ -241,7 +232,7 @@ internal class SunlightViewModel(
                 ),
             sunlightTimes = routineSettings.sunlightTimes,
         )
-    if (completedNormally) {
+    if (phaseChanged && phase == FocusPhase.COMPLETE && !debugMode) {
       viewModelScope.launch { streaks.recordCompletion(LocalDate.now()) }
     }
   }

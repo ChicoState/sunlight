@@ -33,7 +33,11 @@ class SunlightViewModelTest {
   private var elapsedNanos = 0L
   private val wakeAt =
       requireNotNull(
-          SessionPlanner.nextRelease(wallNow, listOf(LocalTime.of(7, 0)), ZoneId.systemDefault())
+          SessionPlanner.nextSunlightTime(
+              wallNow,
+              listOf(SunlightTime(LocalTime.of(7, 0))),
+              ZoneId.systemDefault(),
+          )
       )
 
   @After
@@ -484,7 +488,7 @@ class SunlightViewModelTest {
     val store = FakePreferencesDataStore()
     val model = viewModel(store = store)
     val afternoon = SunlightTime(LocalTime.of(13, 5))
-    model.saveSunlightTime(null, afternoon)
+    model.changeSunlightTime(null, afternoon)
     assertEquals(LocalTime.of(13, 5), model.state.value.nextSunlightTime)
     assertEquals("Sunlight Time saved for 1:05 PM.", model.state.value.statusMessage)
     val stored = runBlocking { SettingsRepository(store).settings.first() }

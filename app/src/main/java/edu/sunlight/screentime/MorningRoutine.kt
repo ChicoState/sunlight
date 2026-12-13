@@ -5,6 +5,19 @@ import java.time.Instant
 
 internal const val DEFAULT_SUNLIGHT_MINUTES = 15
 internal const val MAX_SUNLIGHT_MINUTES = 120
+internal const val REQUIRED_BRIGHT_SECONDS = 3L
+
+internal enum class FocusPhase(private val active: Boolean) {
+  SETUP(active = false),
+  WAITING(active = true),
+  SEEKING_SUNLIGHT(active = true),
+  FINAL_COUNTDOWN(active = true),
+  COMPLETE(active = false);
+
+  fun isActive(): Boolean = active
+
+  fun needsCamera(debugMode: Boolean): Boolean = this == SEEKING_SUNLIGHT && !debugMode
+}
 
 internal fun sunlightMinutesOrDefault(minutes: Int?): Int =
     minutes?.takeIf { it in 1..MAX_SUNLIGHT_MINUTES } ?: DEFAULT_SUNLIGHT_MINUTES
@@ -66,6 +79,6 @@ internal class MorningRoutine(
   }
 
   private companion object {
-    val REQUIRED_BRIGHT_DURATION: Duration = Duration.ofSeconds(3)
+    val REQUIRED_BRIGHT_DURATION: Duration = Duration.ofSeconds(REQUIRED_BRIGHT_SECONDS)
   }
 }
