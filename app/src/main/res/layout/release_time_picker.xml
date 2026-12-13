@@ -9,12 +9,7 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <TimePicker
-            android:id="@+id/release_time_picker"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:timePickerMode="spinner" />
+        <include layout="@layout/clock_time_spinner" />
 
         <TextView
             android:layout_width="match_parent"

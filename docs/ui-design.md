@@ -61,7 +61,7 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 - Blocked apps shows the lock status (live region), a setup row when the
   "Sunlight app lock" accessibility service is off (with links to Accessibility
   settings and App info), a "Lock apps nightly" switch, a lock time edited with
-  the same native TimePicker dialog as wake-up time (default 10:00 PM), and a
+  a native time spinner (default 10:00 PM), and a
   checkbox list of launchable apps with labels and icons. A Select all button
   beside the list heading selects every listed app and becomes Clear all once
   every app is selected. Sunlight, the phone

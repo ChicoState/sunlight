@@ -1,6 +1,8 @@
 package edu.sunlight.screentime
 
 import android.app.AlertDialog
+import android.content.Context
+import android.view.LayoutInflater
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.NumberPicker
@@ -19,10 +21,8 @@ internal fun ComponentActivity.showSunlightTimePicker(
 ) {
   val initial = existing?.time ?: nextTime ?: LocalTime.of(DEFAULT_RELEASE_HOUR, 0)
   val pickerView = layoutInflater.inflate(R.layout.release_time_picker, null)
-  val picker = pickerView.findViewById<TimePicker>(R.id.release_time_picker)
-  picker.setIs24HourView(false)
-  picker.hour = initial.hour
-  picker.minute = initial.minute
+  val picker =
+      pickerView.findViewById<TimePicker>(R.id.release_time_picker).apply { setTime(initial) }
   val daysContainer = pickerView.findViewById<LinearLayout>(R.id.repeat_days)
   val everyDay = pickerView.findViewById<CheckBox>(R.id.repeat_every_day)
   val initialDays = existing?.days ?: EVERY_DAY
@@ -42,10 +42,8 @@ internal fun ComponentActivity.showSunlightTimePicker(
           .setView(pickerView)
           .setNegativeButton(android.R.string.cancel, null)
           .setPositiveButton(R.string.save_sunlight_time) { _, _ ->
-            // Commit any keyboard edit before reading the native spinner's value.
-            picker.clearFocus()
             val days = dayChecks.filterValues { it.isChecked }.keys
-            onSelected(SunlightTime(LocalTime.of(picker.hour, picker.minute), days))
+            onSelected(SunlightTime(picker.selectedTime(), days))
           }
           .show()
   val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -63,6 +61,35 @@ internal fun ComponentActivity.showSunlightTimePicker(
   }
 }
 
+/** Edits the single daily lock time used by the nighttime lock policy. */
+internal fun showLockTimePicker(context: Context, current: LocalTime, onSet: (LocalTime) -> Unit) {
+  val pickerView = LayoutInflater.from(context).inflate(R.layout.lock_time_picker, null)
+  val picker =
+      pickerView.findViewById<TimePicker>(R.id.release_time_picker).apply {
+        setTime(current)
+        contentDescription = "Nightly lock time"
+      }
+  AlertDialog.Builder(context)
+      .setTitle("Lock time")
+      .setMessage("Selected apps lock at this time each night.")
+      .setView(pickerView)
+      .setNegativeButton(android.R.string.cancel, null)
+      .setPositiveButton("Set time") { _, _ -> onSet(picker.selectedTime()) }
+      .show()
+}
+
+private fun TimePicker.setTime(time: LocalTime) {
+  setIs24HourView(false)
+  hour = time.hour
+  minute = time.minute
+}
+
+private fun TimePicker.selectedTime(): LocalTime {
+  // Commit any keyboard edit before reading the native spinner's value.
+  clearFocus()
+  return LocalTime.of(hour, minute)
+}
+
 /** Native NumberPicker dialog for the sunlight duration, bounded to 1–120 minutes. */
 internal fun ComponentActivity.showDurationPicker(current: Int, onSelected: (Int) -> Unit) {
   val picker =
@@ -75,7 +102,7 @@ internal fun ComponentActivity.showDurationPicker(current: Int, onSelected: (Int
       }
   AlertDialog.Builder(this)
       .setTitle("Sunlight duration")
-      .setMessage("Choose 1–120 minutes.")
+      .setMessage("Choose 1–$MAX_SUNLIGHT_MINUTES minutes.")
       .setView(picker)
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton("Save") { _, _ ->

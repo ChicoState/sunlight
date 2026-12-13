@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
@@ -19,6 +20,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import java.time.DayOfWeek
+import java.time.LocalTime
 import org.hamcrest.Matchers.not
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +29,19 @@ import org.junit.Test
 
 class ReleaseTimePickerTest {
   @get:Rule val compose = createAndroidComposeRule<SunlightActivity>()
+
+  @Test
+  fun nightlyLockPickerShowsOnlyTheDailyLockTimeControls() {
+    var saved: LocalTime? = null
+    compose.activityRule.scenario.onActivity { activity ->
+      showLockTimePicker(activity, LocalTime.of(22, 0)) { saved = it }
+    }
+
+    onView(withText("Every day")).inRoot(isDialog()).check(doesNotExist())
+    setPickerTime(21, 30)
+    onView(withText("Set time")).inRoot(isDialog()).perform(click())
+    compose.runOnIdle { assertEquals(LocalTime.of(21, 30), saved) }
+  }
 
   @Test
   fun selectedWeekdaySurvivesRecreationAndCancellingAnEdit() {

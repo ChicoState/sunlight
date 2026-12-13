@@ -1,13 +1,10 @@
 package edu.sunlight.screentime
 
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.view.LayoutInflater
-import android.widget.TimePicker
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -24,7 +21,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.Instant
-import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -89,6 +85,14 @@ private fun blockedAppsActions(
       AppLockScheduler.schedule(context, repository.current(), Instant.now())
     }
   }
+  fun savePackages(update: (selected: Set<String>, launchable: Set<String>) -> Set<String>) {
+    val launchable = apps.map { it.packageName }.toSet()
+    save { now ->
+      repository.updatePackages(now) { selected ->
+        AppSelection.sanitize(update(selected, launchable), launchable, emptySet())
+      }
+    }
+  }
   return BlockedAppsActions(
       onToggleEnabled = { enabled -> save { repository.setEnabled(enabled, it) } },
       onChooseLockTime = {
@@ -97,17 +101,14 @@ private fun blockedAppsActions(
         }
       },
       onToggleApp = { packageName, checked ->
-        val launchable = apps.map { it.packageName }.toSet()
-        val requested =
-            if (checked) current.packages + packageName else current.packages - packageName
-        val sanitized = AppSelection.sanitize(requested, launchable, emptySet())
-        save { repository.setPackages(sanitized, it) }
+        savePackages { selected, _ ->
+          if (checked) selected + packageName else selected - packageName
+        }
       },
       onSelectAll = { select ->
-        val launchable = apps.map { it.packageName }.toSet()
-        val requested = AppSelection.selectAll(current.packages, launchable, select)
-        val sanitized = AppSelection.sanitize(requested, launchable, emptySet())
-        save { repository.setPackages(sanitized, it) }
+        savePackages { selected, launchable ->
+          AppSelection.selectAll(selected, launchable, select)
+        }
       },
       onOpenAccessibilitySettings = {
         context.openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -144,24 +145,4 @@ private fun Context.openSettings(intent: Intent) {
   } catch (_: ActivityNotFoundException) {
     startActivity(Intent(Settings.ACTION_SETTINGS))
   }
-}
-
-/** Reuses the wake-up time's native TimePicker dialog pattern. */
-internal fun showLockTimePicker(context: Context, current: LocalTime, onSet: (LocalTime) -> Unit) {
-  val pickerView = LayoutInflater.from(context).inflate(R.layout.release_time_picker, null)
-  val picker = pickerView.findViewById<TimePicker>(R.id.release_time_picker)
-  picker.setIs24HourView(false)
-  picker.hour = current.hour
-  picker.minute = current.minute
-  picker.contentDescription = "Nightly lock time"
-  AlertDialog.Builder(context)
-      .setTitle("Lock time")
-      .setMessage("Selected apps lock at this time each night.")
-      .setView(pickerView)
-      .setNegativeButton(android.R.string.cancel, null)
-      .setPositiveButton("Set time") { _, _ ->
-        picker.clearFocus()
-        onSet(LocalTime.of(picker.hour, picker.minute))
-      }
-      .show()
 }

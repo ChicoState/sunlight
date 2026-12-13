@@ -1,39 +1,22 @@
 package edu.sunlight.screentime
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** In-memory store: avoids file-rename behavior that differs on Windows JVMs. */
-private class MemoryPreferencesStore : DataStore<Preferences> {
-  private val state = MutableStateFlow(emptyPreferences())
-  private val mutex = Mutex()
-  override val data: Flow<Preferences> = state
-
-  override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-      mutex.withLock {
-        transform(state.value).also { state.value = it }
-      }
-}
-
 class AppLockRepositoryTest {
-  private val store = MemoryPreferencesStore()
+  private val store = FakePreferencesDataStore()
   private val repository = AppLockRepository(store) { ZoneId.of("UTC") }
   private val noon = Instant.parse("2026-10-07T12:00:00Z")
   private val lateNight = Instant.parse("2026-10-07T23:00:00Z")
@@ -49,7 +32,7 @@ class AppLockRepositoryTest {
 
   @Test
   fun `saves settings and arms from the edit time`() = runBlocking {
-    assertTrue(repository.setPackages(setOf("com.example.video"), noon))
+    assertTrue(repository.updatePackages(noon) { it + "com.example.video" })
     assertTrue(repository.setLockTime(LocalTime.of(21, 30), noon))
     assertTrue(repository.setEnabled(true, noon))
     val settings = repository.current()
@@ -60,11 +43,22 @@ class AppLockRepositoryTest {
   }
 
   @Test
+  fun `queued selections use the latest saved packages`() = runBlocking {
+    coroutineScope {
+      launch { repository.updatePackages(noon) { it + "com.example.video" } }
+      launch { repository.updatePackages(noon) { it + "com.example.chat" } }
+    }
+    repository.updatePackages(noon) { it - "com.example.video" }
+
+    assertEquals(setOf("com.example.chat"), repository.current().packages)
+  }
+
+  @Test
   fun `refuses edits while locked so a lock cannot be loosened`() = runBlocking {
-    repository.setPackages(setOf("com.example.video"), noon)
+    repository.updatePackages(noon) { it + "com.example.video" }
     repository.setEnabled(true, noon)
     assertFalse(repository.setEnabled(false, lateNight))
-    assertFalse(repository.setPackages(emptySet(), lateNight))
+    assertFalse(repository.updatePackages(lateNight) { emptySet() })
     assertFalse(repository.setLockTime(LocalTime.of(23, 30), lateNight))
     val settings = repository.current()
     assertTrue(settings.enabled)
@@ -74,7 +68,7 @@ class AppLockRepositoryTest {
 
   @Test
   fun `drops malformed package names when saving and loading`() = runBlocking {
-    repository.setPackages(setOf("com.example.video", "not a package"), noon)
+    repository.updatePackages(noon) { setOf("com.example.video", "not a package") }
     assertEquals(setOf("com.example.video"), repository.current().packages)
     store.edit {
       it[stringSetPreferencesKey("locked_packages")] = setOf("bad name", "com.example.ok")
@@ -87,7 +81,7 @@ class AppLockRepositoryTest {
 
   @Test
   fun `completed routine unlocks and emergency unlock is recorded separately`() = runBlocking {
-    repository.setPackages(setOf("com.example.video"), noon)
+    repository.updatePackages(noon) { it + "com.example.video" }
     repository.setEnabled(true, noon)
     val zone = ZoneId.of("UTC")
     assertTrue(repository.recordEmergencyUnlock(lateNight))
@@ -106,7 +100,7 @@ class AppLockRepositoryTest {
 
   @Test
   fun `emergency unlock is ignored when nothing is locked`() = runBlocking {
-    repository.setPackages(setOf("com.example.video"), noon)
+    repository.updatePackages(noon) { it + "com.example.video" }
     repository.setEnabled(true, noon)
     assertFalse(repository.recordEmergencyUnlock(noon))
     assertNull(repository.current().lastEmergencyUnlockAt)
