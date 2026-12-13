@@ -54,10 +54,9 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 - At the start of a normal routine, ask the user whether to open Android's Night
   Display settings. The app cannot enable or configure this system setting itself;
   users may enable it and choose its intensity there.
-- Retain bottom navigation outside scrolling content: Home, Blocked apps, Alarms,
-  Settings. Settings stays farthest right. Blocked apps provides nightly-lock
-  controls, Alarms manages the weekly schedule, and Settings remains a title-only
-  placeholder. Each icon has a text label and tab selection semantics.
+- Keep the Home, Blocked apps, and Alarms tabs outside the scrolling content.
+  Blocked apps provides nightly-lock controls, and Alarms manages the weekly
+  schedule. Each icon has a text label and tab selection semantics.
 - Blocked apps shows the lock status (live region), a setup row when the
   "Sunlight app lock" accessibility service is off (with links to Accessibility
   settings and App info), a "Lock apps nightly" switch, a lock time edited with

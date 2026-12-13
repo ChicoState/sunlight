@@ -149,7 +149,8 @@ class SunlightScreenTest {
   @Test
   fun bottomNavigationOpensSeparatePagesAndReturnsHome() {
     compose.setContent { SunlightScreen(screenState(FocusPhase.SETUP), {}, {}, {}) }
-    listOf("Blocked apps", "Alarms", "Settings").forEach { page ->
+    compose.onNodeWithTag("tab-Settings").assertDoesNotExist()
+    listOf("Blocked apps", "Alarms").forEach { page ->
       compose.onNodeWithTag("tab-$page").assertIsDisplayed().performClick().assertIsSelected()
       compose.onNodeWithTag("page-$page").assertIsDisplayed()
       compose.onNodeWithText("Try morning routine").assertDoesNotExist()
@@ -201,7 +202,7 @@ class SunlightScreenTest {
     compose.setContent {
       SunlightScreen(screenState(FocusPhase.FINAL_COUNTDOWN), {}, {}, { ends++ })
     }
-    compose.onNodeWithTag("tab-Settings").performClick()
+    compose.onNodeWithTag("tab-Alarms").performClick().assertIsSelected()
     compose.onNodeWithText("Hold to exit early").performTouchInput { longClick() }
     compose.runOnIdle { assertEquals(1, ends) }
   }

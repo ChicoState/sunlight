@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -101,15 +100,6 @@ private fun NavigationIcon(page: SunlightPage, color: Color) {
           drawLine(color, Offset(12f, 13f), Offset(16f, 15f), 1.8f)
           drawLine(color, Offset(3f, 5f), Offset(7f, 2f), 1.8f)
           drawLine(color, Offset(17f, 2f), Offset(21f, 5f), 1.8f)
-        }
-        SunlightPage.SETTINGS -> {
-          drawCircle(color, 7f, Offset(12f, 12f), style = stroke)
-          drawCircle(color, 2.5f, Offset(12f, 12f), style = stroke)
-          repeat(8) { tooth ->
-            rotate(tooth * 45f, Offset(12f, 12f)) {
-              drawLine(color, Offset(12f, 2f), Offset(12f, 5f), 2.5f)
-            }
-          }
         }
       }
     }

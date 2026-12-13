@@ -120,7 +120,6 @@ internal fun SunlightScreen(
         SunlightPage.BLOCKED_APPS ->
             if (blockedAppsPage != null) blockedAppsPage(active)
             else PlaceholderPage(SunlightPage.BLOCKED_APPS, accent)
-        SunlightPage.SETTINGS -> PlaceholderPage(SunlightPage.SETTINGS, accent)
       }
     }
     if (active) {
