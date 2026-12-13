@@ -255,7 +255,7 @@ class SunlightScreenTest {
         statusMessage = "Session status",
         displayNow = now,
         countdownEndsAt = now.plusSeconds(899),
-        sunlightTimes = listOf(LocalTime.of(7, 0), LocalTime.of(13, 5)),
+        sunlightTimes = listOf(SunlightTime(LocalTime.of(7, 0)), SunlightTime(LocalTime.of(13, 5))),
     )
   }
 }

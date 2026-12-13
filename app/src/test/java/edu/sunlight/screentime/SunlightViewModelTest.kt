@@ -4,7 +4,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.lifecycle.SavedStateHandle
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +98,36 @@ class SunlightViewModelTest {
     model.tick()
     assertEquals(FocusPhase.SEEKING_SUNLIGHT, model.state.value.phase)
     assertTrue(model.state.value.needsCamera)
+  }
+
+  @Test
+  fun `an active routine starts again only on a scheduled day`() = runBlocking {
+    val store = FakePreferencesDataStore()
+    val days = setOf(DayOfWeek.FRIDAY, DayOfWeek.SUNDAY)
+    val time = LocalTime.of(7, 0)
+    SettingsRepository(store).changeSunlightTime(null, SunlightTime(time, days))
+    val zone = ZoneId.systemDefault()
+    val fridayWake = LocalDate.of(2026, 10, 9).atTime(time).atZone(zone)
+    wallNow = fridayWake.minusHours(1).toInstant()
+    val model = viewModel(store = store)
+    model.startRoutine(debug = false)
+    assertEquals(DayOfWeek.FRIDAY, model.state.value.nextSunlightDay)
+
+    wallNow = fridayWake.toInstant()
+    model.tick()
+    model.onLightReading(LightCheck.BRIGHT)
+    wallNow = wallNow.plusSeconds(3)
+    model.onLightReading(LightCheck.BRIGHT)
+    assertEquals(FocusPhase.FINAL_COUNTDOWN, model.state.value.phase)
+    assertEquals(DayOfWeek.SUNDAY, model.state.value.nextSunlightDay)
+
+    wallNow = fridayWake.plusDays(1).toInstant()
+    model.tick()
+    assertEquals(FocusPhase.COMPLETE, model.state.value.phase)
+
+    wallNow = fridayWake.plusDays(2).toInstant()
+    model.tick()
+    assertEquals(FocusPhase.SEEKING_SUNLIGHT, model.state.value.phase)
   }
 
   @Test
@@ -220,7 +252,10 @@ class SunlightViewModelTest {
     val handle = SavedStateHandle()
     val store = FakePreferencesDataStore(settings())
     viewModel(handle, store).startRoutine(debug = false)
-    runBlocking { SettingsRepository(store).saveReleaseTime(LocalTime.of(9, 0)) }
+    runBlocking {
+      SettingsRepository(store)
+          .changeSunlightTime(LocalTime.of(7, 0), SunlightTime(LocalTime.of(9, 0)))
+    }
 
     val restored = viewModel(handle, store)
     assertEquals(FocusPhase.WAITING, restored.state.value.phase)
@@ -448,10 +483,11 @@ class SunlightViewModelTest {
   fun `saving a wake-up time updates state and storage`() {
     val store = FakePreferencesDataStore()
     val model = viewModel(store = store)
-    model.saveReleaseTime(LocalTime.of(13, 5))
+    val afternoon = SunlightTime(LocalTime.of(13, 5))
+    model.saveSunlightTime(null, afternoon)
     assertEquals(LocalTime.of(13, 5), model.state.value.nextSunlightTime)
     assertEquals("Sunlight Time saved for 1:05 PM.", model.state.value.statusMessage)
     val stored = runBlocking { SettingsRepository(store).settings.first() }
-    assertEquals(LocalTime.of(13, 5), stored.releaseTime)
+    assertEquals(listOf(afternoon), stored.sunlightTimes)
   }
 }

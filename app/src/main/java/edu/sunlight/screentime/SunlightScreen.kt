@@ -47,7 +47,7 @@ internal fun SunlightScreen(
     onDebugSunlight: () -> Unit = {},
     onEnableCamera: () -> Unit = {},
     onDebugSpeedChange: (Int) -> Unit = {},
-    onEditSunlightTime: (LocalTime) -> Unit = {},
+    onEditSunlightTime: (SunlightTime) -> Unit = {},
     onRemoveSunlightTime: (LocalTime) -> Unit = {},
     blockedAppsPage: (@Composable (night: Boolean) -> Unit)? = null,
 ) {

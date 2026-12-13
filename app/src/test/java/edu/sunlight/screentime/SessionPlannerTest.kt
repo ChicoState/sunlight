@@ -1,5 +1,6 @@
 package edu.sunlight.screentime
 
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -8,6 +9,38 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SessionPlannerTest {
+  @Test
+  fun `weekly schedule skips unscheduled days and finds the next selected time`() {
+    val schedule =
+        listOf(
+            SunlightTime(LocalTime.of(7, 0), setOf(DayOfWeek.FRIDAY)),
+            SunlightTime(LocalTime.of(9, 0), setOf(DayOfWeek.SUNDAY)),
+        )
+
+    assertEquals(
+        Instant.parse("2026-10-11T09:00:00Z"),
+        SessionPlanner.nextSunlightTime(
+            Instant.parse("2026-10-09T07:00:00Z"),
+            schedule,
+            ZoneId.of("UTC"),
+        ),
+    )
+  }
+
+  @Test
+  fun `a single selected weekday recurs the following week in local time`() {
+    val schedule = listOf(SunlightTime(LocalTime.of(7, 0), setOf(DayOfWeek.SUNDAY)))
+
+    assertEquals(
+        Instant.parse("2026-03-08T14:00:00Z"),
+        SessionPlanner.nextSunlightTime(
+            Instant.parse("2026-03-01T15:00:00Z"),
+            schedule,
+            ZoneId.of("America/Los_Angeles"),
+        ),
+    )
+  }
+
   @Test
   fun `chooses tomorrow when the release time has passed`() {
     val zone = ZoneId.of("UTC")

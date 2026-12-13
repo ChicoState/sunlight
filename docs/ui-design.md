@@ -14,17 +14,17 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
 - Home displays a labeled streak count and a flame beneath the subtitle.
   The flame uses the original colors of the highest milestone reached at 0, 1,
   7, 30, or 100 days.
-- One morning panel groups the next upcoming Sunlight Time and sunlight duration.
-  Home shows only that next occurrence. Its Add Sunlight Time action opens Alarms,
-  where all unique daily times appear chronologically and can be added, edited, or
-  removed with an accessible red trash action.
+- One morning panel shows the weekday and time of the next Sunlight Time above
+  the sunlight duration. Its Add Sunlight Time action opens Alarms, where each
+  row shows a clock time and its repeat days. The native picker lets users
+  choose specific weekdays or Every day. The trash action removes the whole row.
 - Keep the primary routine action directly below that panel. Show status inside
   the panel and a large time-remaining display only while the timer runs.
 - Use “Sunlight Time,” “sunlight duration,” and “morning routine,” rather than
   “Focus.”
 - Duration uses a native NumberPicker with 1–120 minutes, Save, and Cancel.
-- Save times to local DataStore and migrate the previous single wake-up time into
-  the daily schedule. Freeze edits while active.
+- Save the weekly schedule to local DataStore. Migrate previously saved times
+  to repeat every day. Freeze edits while active.
 - The normal routine waits until the next Sunlight Time before requesting camera
   permission or opening the camera. Each later time clears an active countdown or
   partial reading and starts a fresh check. If permission is denied, keep an Allow camera action.
@@ -56,7 +56,7 @@ still need definition. Fifteen minutes is the default, not a fixed requirement.
   users may enable it and choose its intensity there.
 - Retain bottom navigation outside scrolling content: Home, Blocked apps, Alarms,
   Settings. Settings stays farthest right. Blocked apps provides nightly-lock
-  controls, Alarms manages the daily schedule, and Settings remains a title-only
+  controls, Alarms manages the weekly schedule, and Settings remains a title-only
   placeholder. Each icon has a text label and tab selection semantics.
 - Blocked apps shows the lock status (live region), a setup row when the
   "Sunlight app lock" accessibility service is off (with links to Accessibility
@@ -93,13 +93,13 @@ and permission choices. App blocking follows ADR-003; no alarm is implemented.
 
 ## Remaining preview limitations
 
-The foreground prototype waits for each selected daily time, checks brightness,
+The foreground prototype waits for each scheduled time, checks brightness,
 stops the camera, then runs the chosen timer. A later scheduled time resets that
 timer and requires a new check. Bright artificial light can pass the check. No
 alarm rings and sunlight is not checked continuously
 between scheduled times. The UI describes this as a preview. See
 [ADR-002](decisions/ADR-002-routine-light-input.md) for shared light-input behavior
-and [ADR-003](decisions/ADR-003-daily-sunlight-times.md) for daily scheduling.
+and [ADR-004](decisions/ADR-004-weekly-sunlight-times.md) for weekly scheduling.
 An active routine survives rotation and process recreation; a partially detected
 light check restarts. [ADR-003](decisions/ADR-003-routine-state-ownership.md) records
 that `SunlightViewModel` owns this state and the Activity only hosts the UI.

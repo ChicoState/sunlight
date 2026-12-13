@@ -3,6 +3,7 @@ package edu.sunlight.screentime
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -12,9 +13,34 @@ import org.junit.Test
 
 class SettingsRepositoryTest {
   @Test
+  fun `editing an existing daily schedule persists selected weekdays and keeps other times`() =
+      runBlocking {
+        val dailyKey = stringSetPreferencesKey("sunlight_times")
+        val store = FakePreferencesDataStore(preferencesOf(dailyKey to setOf("420", "540")))
+        val repository = SettingsRepository(store)
+        val morning = LocalTime.of(7, 0)
+        val friday = SunlightTime(morning, setOf(DayOfWeek.FRIDAY))
+        val sunday = SunlightTime(morning, setOf(DayOfWeek.SUNDAY))
+        val other = SunlightTime(LocalTime.of(9, 0))
+
+        assertEquals(
+            listOf(SunlightTime(morning), other),
+            repository.settings.first().sunlightTimes,
+        )
+
+        repository.changeSunlightTime(morning, friday)
+        repository.changeSunlightTime(null, sunday)
+        assertEquals(
+            listOf(friday.copy(days = friday.days + sunday.days), other),
+            SettingsRepository(store).settings.first().sunlightTimes,
+        )
+        assertNull(store.data.first()[dailyKey])
+      }
+
+  @Test
   fun `empty store yields no wake-up time and the default duration`() = runBlocking {
     val settings = SettingsRepository(FakePreferencesDataStore()).settings.first()
-    assertNull(settings.releaseTime)
+    assertEquals(emptyList<SunlightTime>(), settings.sunlightTimes)
     assertEquals(DEFAULT_SUNLIGHT_MINUTES, settings.sunlightMinutes)
   }
 
@@ -22,7 +48,7 @@ class SettingsRepositoryTest {
   fun `legacy wake-up time is migrated and survives reopening the repository`() = runBlocking {
     val hourKey = intPreferencesKey("release_hour")
     val minuteKey = intPreferencesKey("release_minute")
-    val timesKey = stringSetPreferencesKey("sunlight_times")
+    val timesKey = stringSetPreferencesKey("weekly_sunlight_times")
     val store =
         FakePreferencesDataStore(
             preferencesOf(
@@ -32,11 +58,14 @@ class SettingsRepositoryTest {
             )
         )
     val expected =
-        RoutineSettings(sunlightTimes = listOf(LocalTime.of(6, 45)), sunlightMinutes = 30)
+        RoutineSettings(
+            sunlightTimes = listOf(SunlightTime(LocalTime.of(6, 45))),
+            sunlightMinutes = 30,
+        )
 
     assertEquals(expected, SettingsRepository(store).settings.first())
     val migrated = store.data.first()
-    assertEquals(setOf("405"), migrated[timesKey])
+    assertEquals(DayOfWeek.entries.map { "${it.value}:405" }.toSet(), migrated[timesKey])
     assertNull(migrated[hourKey])
     assertNull(migrated[minuteKey])
     assertEquals(expected, SettingsRepository(store).settings.first())
@@ -53,7 +82,10 @@ class SettingsRepositoryTest {
             )
         )
 
-    assertEquals(emptyList<LocalTime>(), SettingsRepository(store).settings.first().sunlightTimes)
+    assertEquals(
+        emptyList<SunlightTime>(),
+        SettingsRepository(store).settings.first().sunlightTimes,
+    )
   }
 
   @Test
@@ -67,7 +99,7 @@ class SettingsRepositoryTest {
             )
         )
     val settings = SettingsRepository(store).settings.first()
-    assertNull(settings.releaseTime)
+    assertEquals(emptyList<SunlightTime>(), settings.sunlightTimes)
     assertEquals(DEFAULT_SUNLIGHT_MINUTES, settings.sunlightMinutes)
   }
 
@@ -75,13 +107,14 @@ class SettingsRepositoryTest {
   fun `saved values round trip under the new keys`() = runBlocking {
     val store = FakePreferencesDataStore()
     val repository = SettingsRepository(store)
-    repository.saveReleaseTime(LocalTime.of(13, 5))
+    val afternoon = SunlightTime(LocalTime.of(13, 5), setOf(DayOfWeek.TUESDAY))
+    repository.changeSunlightTime(null, afternoon)
     repository.saveSunlightMinutes(1)
     val settings = repository.settings.first()
-    assertEquals(LocalTime.of(13, 5), settings.releaseTime)
+    assertEquals(listOf(afternoon), settings.sunlightTimes)
     assertEquals(1, settings.sunlightMinutes)
     val raw = store.data.first()
-    assertEquals(setOf("785"), raw[stringSetPreferencesKey("sunlight_times")])
+    assertEquals(setOf("2:785"), raw[stringSetPreferencesKey("weekly_sunlight_times")])
     assertEquals(1, raw[intPreferencesKey("sunlight_minutes")])
   }
 
@@ -89,17 +122,26 @@ class SettingsRepositoryTest {
   fun `multiple saved times are sorted, deduplicated, and can all be cleared`() = runBlocking {
     val store = FakePreferencesDataStore()
     val repository = SettingsRepository(store)
-    val morning = LocalTime.of(6, 30)
-    val afternoon = LocalTime.of(13, 5)
+    val morning = SunlightTime(LocalTime.of(6, 30))
+    val afternoon = SunlightTime(LocalTime.of(13, 5))
 
-    repository.saveSunlightTimes(listOf(afternoon, morning, morning))
+    repository.changeSunlightTime(null, afternoon)
+    repository.changeSunlightTime(null, morning)
+    repository.changeSunlightTime(null, morning)
     assertEquals(
         listOf(morning, afternoon),
         SettingsRepository(store).settings.first().sunlightTimes,
     )
 
-    repository.saveSunlightTimes(emptyList())
-    assertEquals(emptyList<LocalTime>(), SettingsRepository(store).settings.first().sunlightTimes)
-    assertEquals(emptySet<String>(), store.data.first()[stringSetPreferencesKey("sunlight_times")])
+    repository.changeSunlightTime(afternoon.time, null)
+    repository.changeSunlightTime(morning.time, null)
+    assertEquals(
+        emptyList<SunlightTime>(),
+        SettingsRepository(store).settings.first().sunlightTimes,
+    )
+    assertEquals(
+        emptySet<String>(),
+        store.data.first()[stringSetPreferencesKey("weekly_sunlight_times")],
+    )
   }
 }

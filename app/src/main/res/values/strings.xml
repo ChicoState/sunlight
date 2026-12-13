@@ -1,4 +1,9 @@
 <resources>
+    <string name="add_sunlight_time">Add Sunlight Time</string>
+    <string name="edit_sunlight_time">Edit Sunlight Time</string>
+    <string name="save_sunlight_time">Save</string>
+    <string name="repeat_sunlight_time">Repeat on</string>
+    <string name="repeat_every_day">Every day</string>
     <string name="streak_label">Streak:</string>
     <plurals name="current_streak">
         <item quantity="one">Current streak: %d day</item>

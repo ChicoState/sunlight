@@ -32,13 +32,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalTime
+import java.time.format.TextStyle as DayTextStyle
+import java.util.Locale
 
 @Suppress("FunctionNaming")
 @Composable
 internal fun SunlightTimesPage(
     state: SunlightScreenState,
     onAddTime: () -> Unit,
-    onEditTime: (LocalTime) -> Unit,
+    onEditTime: (SunlightTime) -> Unit,
     onRemoveTime: (LocalTime) -> Unit,
 ) {
   val active = state.phase.isActive()
@@ -58,26 +60,34 @@ internal fun SunlightTimesPage(
         modifier = Modifier.semantics { heading() },
     )
     RoutineLabel(
-        "Each daily time starts a fresh sunlight check. No alarm will ring in this preview.",
+        "Each scheduled time starts a fresh sunlight check. No alarm will ring in this preview.",
         secondary,
     )
     if (state.sunlightTimes.isEmpty()) {
       BasicText("No Sunlight Times yet.", style = TextStyle(color = text, fontSize = 18.sp))
     } else {
-      state.sunlightTimes.forEach { time ->
+      state.sunlightTimes.forEach { entry ->
+        val (time, days) = entry
         Row(
             Modifier.fillMaxWidth()
                 .testTag("sunlight-time-${time.hour}-${time.minute}")
                 .then(
                     if (active) Modifier
-                    else Modifier.clickable(role = Role.Button) { onEditTime(time) }
+                    else Modifier.clickable(role = Role.Button) { onEditTime(entry) }
                 )
                 .heightIn(min = 64.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RoutineLabel("Sunlight Time", secondary)
+            RoutineLabel(
+                if (days == EVERY_DAY) "Every day"
+                else
+                    days.sorted().joinToString(", ") {
+                      it.getDisplayName(DayTextStyle.SHORT, Locale.getDefault())
+                    },
+                secondary,
+            )
             BasicText(
                 displayTime(time),
                 style = TextStyle(color = text, fontSize = 30.sp, fontWeight = FontWeight.Medium),

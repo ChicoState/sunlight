@@ -58,6 +58,7 @@ internal fun MorningRoutinePanel(
         !active,
         onManageTimes,
         text,
+        detail = state.nextSunlightDay?.let(::displayDay),
     )
     if (!active) {
       RoutineAction("Add Sunlight Time", onAddTime, filled = false)
@@ -117,6 +118,7 @@ private fun RoutineSetting(
     editable: Boolean,
     onClick: () -> Unit,
     color: Color,
+    detail: String? = null,
 ) {
   Row(
       Modifier.fillMaxWidth()
@@ -133,6 +135,7 @@ private fun RoutineSetting(
           value,
           style = TextStyle(color = color, fontSize = 30.sp, fontWeight = FontWeight.Medium),
       )
+      detail?.let { RoutineLabel(it, color) }
     }
     if (editable) {
       BasicText(

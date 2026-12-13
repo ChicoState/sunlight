@@ -1,10 +1,12 @@
 package edu.sunlight.screentime
 
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
 private const val SECONDS_PER_MINUTE = 60
@@ -22,7 +24,8 @@ internal data class SunlightScreenState(
     val cameraPermissionNeeded: Boolean = false,
     val debugSpeed: Int = 1,
     val streak: StreakState = StreakState(),
-    val sunlightTimes: List<LocalTime> = listOfNotNull(nextSunlightTime),
+    val sunlightTimes: List<SunlightTime> = emptyList(),
+    val nextSunlightDay: DayOfWeek? = null,
 ) {
   /** A real routine that is checking for light needs camera access and frames. */
   val needsCamera: Boolean
@@ -76,3 +79,6 @@ internal fun remainingCountdown(now: Instant, countdownEndsAt: Instant?): String
 }
 
 internal fun displayTime(time: LocalTime): String = time.format(timeFormatter)
+
+internal fun displayDay(day: DayOfWeek): String =
+    day.getDisplayName(TextStyle.FULL, Locale.getDefault())

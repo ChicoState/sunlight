@@ -17,63 +17,70 @@ internal val Context.focusDataStore by preferencesDataStore(name = "focus_settin
 // Existing key names; renaming them requires an explicit migration (see infrastructure_plan.md).
 private val releaseHourKey = intPreferencesKey("release_hour")
 private val releaseMinuteKey = intPreferencesKey("release_minute")
-private val sunlightTimesKey = stringSetPreferencesKey("sunlight_times")
+private val dailyTimesKey = stringSetPreferencesKey("sunlight_times")
+private val weeklyTimesKey = stringSetPreferencesKey("weekly_sunlight_times")
 private val sunlightMinutesKey = intPreferencesKey("sunlight_minutes")
 private const val MAX_HOUR = 23
 private const val MAX_MINUTE = 59
 
 internal data class RoutineSettings(
-    val sunlightTimes: List<LocalTime> = emptyList(),
+    val sunlightTimes: List<SunlightTime> = emptyList(),
     val sunlightMinutes: Int = DEFAULT_SUNLIGHT_MINUTES,
-) {
-  val releaseTime: LocalTime?
-    get() = sunlightTimes.firstOrNull()
-}
+)
 
 /** Wraps the local DataStore keys and validates every value read from disk. */
 internal class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   val settings: Flow<RoutineSettings> =
       dataStore.data
-          .map { preferences ->
-            val storedTimes = preferences[sunlightTimesKey]
-            val hour = preferences[releaseHourKey]
-            val minute = preferences[releaseMinuteKey]
-            val legacyTime = releaseTimeOrNull(hour, minute)
-            val times =
-                if (storedTimes != null) decodeSunlightTimes(storedTimes)
-                else normalizeSunlightTimes(listOfNotNull(legacyTime))
-
-            if (storedTimes == null && legacyTime != null) {
-              dataStore.edit { mutablePreferences ->
-                mutablePreferences[sunlightTimesKey] = encodeSunlightTimes(times)
-                mutablePreferences.remove(releaseHourKey)
-                mutablePreferences.remove(releaseMinuteKey)
-              }
-            }
-
+          .map { stored ->
+            val preferences =
+                if (stored[weeklyTimesKey] == null && stored.hasLegacySchedule()) {
+                  dataStore.edit { current ->
+                    if (current[weeklyTimesKey] == null)
+                        current.writeSchedule(current.readSchedule())
+                  }
+                } else stored
             RoutineSettings(
-                sunlightTimes = times,
+                sunlightTimes = preferences.readSchedule(),
                 sunlightMinutes = sunlightMinutesOrDefault(preferences[sunlightMinutesKey]),
             )
           }
           .distinctUntilChanged()
 
-  suspend fun saveSunlightTimes(times: List<LocalTime>) {
-    val normalized = normalizeSunlightTimes(times)
+  suspend fun changeSunlightTime(previous: LocalTime?, replacement: SunlightTime?) {
     dataStore.edit { preferences ->
-      preferences[sunlightTimesKey] = encodeSunlightTimes(normalized)
-      preferences.remove(releaseHourKey)
-      preferences.remove(releaseMinuteKey)
+      val schedule = preferences.readSchedule().associateBy { it.time }.toMutableMap()
+      schedule.remove(previous)
+      if (replacement != null) {
+        val existingDays = schedule[replacement.time]?.days.orEmpty()
+        schedule[replacement.time] = replacement.copy(days = existingDays + replacement.days)
+      }
+      preferences.writeSchedule(schedule.values.toList())
     }
-  }
-
-  suspend fun saveReleaseTime(time: LocalTime) {
-    saveSunlightTimes(listOf(time))
   }
 
   suspend fun saveSunlightMinutes(minutes: Int) {
     dataStore.edit { it[sunlightMinutesKey] = minutes }
   }
+}
+
+private fun Preferences.hasLegacySchedule(): Boolean =
+    dailyTimesKey in this || releaseHourKey in this || releaseMinuteKey in this
+
+private fun Preferences.readSchedule(): List<SunlightTime> =
+    this[weeklyTimesKey]?.let(::decodeSunlightSchedule)
+        ?: this[dailyTimesKey]?.let(::decodeDailySunlightTimes)
+        ?: listOfNotNull(releaseTimeOrNull(this[releaseHourKey], this[releaseMinuteKey])).map {
+          SunlightTime(it)
+        }
+
+private fun androidx.datastore.preferences.core.MutablePreferences.writeSchedule(
+    schedule: List<SunlightTime>
+) {
+  this[weeklyTimesKey] = encodeSunlightSchedule(schedule)
+  remove(dailyTimesKey)
+  remove(releaseHourKey)
+  remove(releaseMinuteKey)
 }
 
 private fun releaseTimeOrNull(hour: Int?, minute: Int?): LocalTime? {

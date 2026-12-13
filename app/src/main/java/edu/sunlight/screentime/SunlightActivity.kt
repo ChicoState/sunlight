@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
-import android.widget.TimePicker
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +22,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import java.time.LocalTime
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -134,28 +132,12 @@ class SunlightActivity : ComponentActivity() {
     super.onStop()
   }
 
-  private fun chooseSunlightTime(existingTime: LocalTime?) {
-    if (viewModel.state.value.phase.isActive()) return
-    val current =
-        existingTime
-            ?: viewModel.state.value.nextSunlightTime
-            ?: LocalTime.of(DEFAULT_RELEASE_HOUR, 0)
-    val pickerView = layoutInflater.inflate(R.layout.release_time_picker, null)
-    val picker = pickerView.findViewById<TimePicker>(R.id.release_time_picker)
-    picker.setIs24HourView(false)
-    picker.hour = current.hour
-    picker.minute = current.minute
-    AlertDialog.Builder(this)
-        .setTitle(if (existingTime == null) "Add Sunlight Time" else "Edit Sunlight Time")
-        .setView(pickerView)
-        .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton("Save") { _, _ ->
-          // Commit any keyboard edit before reading the native spinner's value.
-          picker.clearFocus()
-          val selected = LocalTime.of(picker.hour, picker.minute)
-          viewModel.saveSunlightTime(existingTime, selected)
-        }
-        .show()
+  private fun chooseSunlightTime(existing: SunlightTime?) {
+    val state = viewModel.state.value
+    if (state.phase.isActive()) return
+    showSunlightTimePicker(existing, state.nextSunlightTime) { replacement ->
+      viewModel.saveSunlightTime(existing?.time, replacement)
+    }
   }
 
   private fun beginRoutine() {
@@ -254,9 +236,5 @@ class SunlightActivity : ComponentActivity() {
       systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
       hide(WindowInsetsCompat.Type.systemBars())
     }
-  }
-
-  private companion object {
-    const val DEFAULT_RELEASE_HOUR = 7
   }
 }
