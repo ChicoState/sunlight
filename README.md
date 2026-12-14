@@ -26,7 +26,9 @@ No `.env` file or backend configuration is required. Do not commit signing keys;
 | Command | Purpose |
 |---|---|
 | `./gradlew --no-daemon ktfmtCheck` | Verify Kotlin and Gradle-script formatting. |
-| `./gradlew --no-daemon verify` | Run static checks, test harness, coverage configuration, and debug package validation. |
+| `./gradlew --no-daemon verify` | Run static checks, unit tests, JVM coverage reporting, and debug package validation. |
+| `./gradlew --no-daemon :app:createDebugUnitTestCoverageReport` | Run debug JVM unit tests and write the JaCoCo HTML report to `app/build/reports/coverage/test/debug/index.html`. |
+| `./gradlew --no-daemon :app:createDebugCombinedCoverageReport` | With a booted emulator or connected Android device, run JVM and Android tests and write combined JaCoCo HTML and XML reports to `app/build/reports/coverage/combined/debug/`. |
 | `./scripts/infrastructure-smoke.sh` | Confirm the wrapper, workflows, Dockerfile, and Gradle configuration load. |
 | `docker build --tag android-build-env:local .` | Build the pinned Android development image. |
 | `docker run --rm --user root -v "$PWD":/workspace -w /workspace android-build-env:local --no-daemon verify` | Run full verification in Docker. |

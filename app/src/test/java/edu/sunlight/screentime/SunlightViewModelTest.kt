@@ -507,4 +507,43 @@ class SunlightViewModelTest {
     val stored = runBlocking { SettingsRepository(store).settings.first() }
     assertEquals(listOf(afternoon), stored.sunlightTimes)
   }
+
+  @Test
+  fun `removing the last sunlight time clears the next scheduled check`() = runBlocking {
+    val store = FakePreferencesDataStore(settings())
+    val model = viewModel(store = store)
+
+    model.changeSunlightTime(LocalTime.of(7, 0), null)
+
+    assertNull(model.state.value.nextSunlightTime)
+    assertEquals("Removed the 7:00 AM Sunlight Time.", model.state.value.statusMessage)
+    assertTrue(SettingsRepository(store).settings.first().sunlightTimes.isEmpty())
+  }
+
+  @Test
+  fun `editing a sunlight time while waiting leaves the scheduled check and storage intact`() =
+      runBlocking {
+        val store = FakePreferencesDataStore(settings())
+        val model = viewModel(store = store)
+        model.startRoutine(debug = false)
+
+        model.changeSunlightTime(LocalTime.of(7, 0), SunlightTime(LocalTime.of(13, 5)))
+
+        assertEquals(LocalTime.of(7, 0), model.state.value.nextSunlightTime)
+        assertEquals(
+            listOf(SunlightTime(LocalTime.of(7, 0))),
+            SettingsRepository(store).settings.first().sunlightTimes,
+        )
+      }
+
+  @Test
+  fun `saving a valid duration while idle persists it for the next routine`() = runBlocking {
+    val store = FakePreferencesDataStore(settings(minutes = 5))
+    val model = viewModel(store = store)
+
+    model.saveSunlightMinutes(12)
+
+    assertEquals(12, model.state.value.sunlightMinutes)
+    assertEquals(12, SettingsRepository(store).settings.first().sunlightMinutes)
+  }
 }

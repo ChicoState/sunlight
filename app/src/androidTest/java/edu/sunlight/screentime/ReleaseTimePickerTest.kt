@@ -44,6 +44,32 @@ class ReleaseTimePickerTest {
   }
 
   @Test
+  fun cancellingNightlyLockTimeEditKeepsTheDisplayedTime() {
+    compose.onNodeWithTag("tab-Blocked apps").performClick()
+    val lockTime = compose.onNodeWithTag("lock-time")
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag("lock-time").fetchSemanticsNodes().isNotEmpty()
+    }
+    lockTime.performScrollTo().performClick()
+    var savedTime: LocalTime? = null
+    onView(isAssignableFrom(TimePicker::class.java)).inRoot(isDialog()).check { view, error ->
+      if (error != null) throw error
+      val picker = view as TimePicker
+      savedTime = LocalTime.of(picker.hour, picker.minute)
+      picker.hour = (picker.hour + 1) % 24
+    }
+    onView(withText("Cancel")).inRoot(isDialog()).perform(click())
+
+    lockTime.performClick()
+    onView(isAssignableFrom(TimePicker::class.java)).inRoot(isDialog()).check { view, error ->
+      if (error != null) throw error
+      val picker = view as TimePicker
+      assertEquals(savedTime, LocalTime.of(picker.hour, picker.minute))
+    }
+    onView(withText("Cancel")).inRoot(isDialog()).perform(click())
+  }
+
+  @Test
   fun selectedWeekdaySurvivesRecreationAndCancellingAnEdit() {
     val monday = displayDay(DayOfWeek.MONDAY)
     openAddPicker()
