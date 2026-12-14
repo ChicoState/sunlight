@@ -24,6 +24,9 @@ Do not add product behavior during infrastructure work, alter plan decisions wit
 
 Run `./gradlew --no-daemon ktfmtCheck`, `./gradlew --no-daemon verify`, and `./scripts/infrastructure-smoke.sh`. Docker validation uses `docker build --tag android-build-env:local .`; it does not replace Android Studio, an emulator/device, or release signing. Remove locally built images only if explicitly requested.
 
+Generate JVM unit-test coverage with `./gradlew --no-daemon :app:createDebugUnitTestCoverageReport` and open `app/build/reports/coverage/test/debug/index.html`.
+With an emulator or device connected, generate combined JVM and Android test coverage with `./gradlew --no-daemon :app:createDebugCombinedCoverageReport` and open `app/build/reports/coverage/combined/debug/index.html`.
+
 ## Change checklist
 
 1. Keep changes scoped and update relevant documentation.

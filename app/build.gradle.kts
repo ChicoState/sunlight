@@ -1,3 +1,7 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -18,9 +22,58 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  buildTypes { release { isMinifyEnabled = false } }
+  buildTypes {
+    debug {
+      enableUnitTestCoverage = true
+      enableAndroidTestCoverage = true
+    }
+    release { isMinifyEnabled = false }
+  }
 
   buildFeatures { compose = true }
+}
+
+abstract class CombinedCoverageReport : JacocoReport() {
+  @get:Internal abstract val classJars: ListProperty<RegularFile>
+  @get:Internal abstract val classFolders: ListProperty<Directory>
+}
+
+androidComponents {
+  onVariants(selector().withBuildType("debug")) { variant ->
+    val report =
+        tasks.register<CombinedCoverageReport>("createDebugCombinedCoverageReport") {
+          group = "verification"
+          description =
+              "Runs the debug JVM and connected Android tests and merges their JaCoCo coverage."
+          dependsOn("createDebugUnitTestCoverageReport", "createDebugAndroidTestCoverageReport")
+          executionData.from(
+              layout.buildDirectory.file(
+                  "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+              ),
+              layout.buildDirectory.dir("outputs/code_coverage/debugAndroidTest/connected").map {
+                it.asFileTree.matching { include("**/*.ec") }
+              },
+          )
+          classDirectories.from(classJars, classFolders)
+          variant.sources.java?.all?.let { sourceDirectories.from(it) }
+          variant.sources.kotlin?.all?.let { sourceDirectories.from(it) }
+          reports {
+            html.outputLocation.set(layout.buildDirectory.dir("reports/coverage/combined/debug"))
+            xml.required.set(true)
+            xml.outputLocation.set(
+                layout.buildDirectory.file("reports/coverage/combined/debug/report.xml")
+            )
+          }
+        }
+    variant.artifacts
+        .forScope(ScopedArtifacts.Scope.PROJECT)
+        .use(report)
+        .toGet(
+            ScopedArtifact.CLASSES,
+            CombinedCoverageReport::classJars,
+            CombinedCoverageReport::classFolders,
+        )
+  }
 }
 
 dependencies {

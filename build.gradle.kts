@@ -7,6 +7,6 @@ plugins {
 
 tasks.register("verify") {
     group = "verification"
-    description = "Runs the infrastructure quality gates available before application code exists."
-    dependsOn(":app:check", ":app:assembleDebug")
+    description = "Runs static checks, unit tests, coverage reporting, and debug packaging."
+    dependsOn(":app:check", ":app:assembleDebug", ":app:createDebugUnitTestCoverageReport")
 }
