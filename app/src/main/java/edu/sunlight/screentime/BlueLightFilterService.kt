@@ -23,10 +23,10 @@ class BlueLightFilterService : Service() {
   private var overlay: View? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    showForegroundNotification()
     if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this)) {
-      stopSelf()
+      stopSelfResult(startId)
     } else {
-      showForegroundNotification()
       showOverlay()
     }
     return START_NOT_STICKY
@@ -114,15 +114,24 @@ class BlueLightFilterService : Service() {
     const val NOTIFICATION_ID = 1
     val FILTER_COLOR: Int = Color.argb(180, 255, 91, 0)
 
+    private var startRequested = false
+
     fun start(context: Context) {
       ContextCompat.startForegroundService(
           context,
           Intent(context, BlueLightFilterService::class.java),
       )
+      startRequested = true
     }
 
     fun stop(context: Context) {
-      context.stopService(Intent(context, BlueLightFilterService::class.java))
+      if (startRequested) {
+        // Queue the stop behind startup so Android can deliver the foreground-service request.
+        context.startService(
+            Intent(context, BlueLightFilterService::class.java).setAction(ACTION_STOP)
+        )
+        startRequested = false
+      }
     }
   }
 }
